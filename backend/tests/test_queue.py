@@ -1,4 +1,5 @@
 import os
+import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
@@ -13,7 +14,7 @@ from app.main import create_app
 from app.migrations.__main__ import migrate
 from app.telemetry.models import Batch
 from app.telemetry.queue import QueueFull, RateLimited, enqueue, job_status, monitor, process_one, process_batch, rate_limit, requeue
-from app.telemetry.storage import EventConflict, connect, store_batch, persist, pooled, pool_stats
+from app.telemetry.storage import EventConflict, connect, store_batch, persist, pooled, pool_stats, prepare
 from test_telemetry import REAL, SIM, event, settings
 
 URL = "/api/telemetry/ingest/async"
@@ -213,3 +214,58 @@ class QueueTests(unittest.TestCase):
         stats = pool_stats(cfg)
         self.assertEqual(stats["pool_max"], 1)
         self.assertGreaterEqual(stats["requests_queued"], 1)
+
+
+    def test_atomic_admission_partial_replay_exact_bytes_and_conflict(self):
+        existing = self.batch(message="unicode π")
+        new = self.batch(message="another 💡")
+        first = enqueue(self.cfg, "real", existing)
+        combined = Batch(events=existing.events + new.events)
+        expected = len(json.dumps(prepare(new), ensure_ascii=True).encode())
+        replay = enqueue(self.cfg, "real", combined)
+        self.assertEqual((replay["queued"], replay["duplicates"]), (1, 1))
+        self.assertIn(first["job_ids"][0], replay["job_ids"])
+        new_job = next(j for j in replay["job_ids"] if j != first["job_ids"][0])
+        with connect(self.cfg) as conn:
+            payload, size = conn.execute("SELECT payload, byte_count FROM ingestion_jobs WHERE id=%s", (new_job,)).fetchone()
+            self.assertEqual(size, expected)
+            self.assertEqual(payload, prepare(new))
+        changed = self.batch(event_id=str(existing.events[0].event_id), message="conflicting")
+        extra = self.batch()
+        with self.assertRaises(EventConflict):
+            enqueue(self.cfg, "real", Batch(events=changed.events + extra.events))
+        with connect(self.cfg) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM telemetry_identities WHERE source=%s", (self.source,)).fetchone()[0], 2)
+        self.assertEqual(process_batch(self.cfg), 2)
+
+    def test_atomic_byte_limit_rollback_and_pool_mode_restored(self):
+        batch = self.batch(message="x" * 2048)
+        cfg = self.cfg.model_copy(update={"queue_max_bytes": 1024})
+        with self.assertRaises(QueueFull):
+            enqueue(cfg, "real", batch)
+        with connect(cfg) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM telemetry_identities WHERE source=%s", (self.source,)).fetchone()[0], 0)
+        # A rejected SQL statement must not leave the pooled connection in autocommit.
+        one = self.cfg.model_copy(update={"db_pool_size": 1})
+        with self.assertRaises(QueueFull):
+            enqueue(one.model_copy(update={"queue_max_bytes": 1024}), "real", batch)
+        rate_limit(one, "real")
+        with pooled(one) as conn:
+            self.assertFalse(conn.autocommit)
+        self.assertEqual(enqueue(one, "real", batch)["queued"], 1)
+        self.assertTrue(process_one(one))
+
+    def test_concurrent_conflicting_atomic_admissions(self):
+        a = self.batch(message="first")
+        b = self.batch(event_id=str(a.events[0].event_id), message="second")
+        def submit(batch):
+            try:
+                return enqueue(self.cfg, "simulated", batch)["queued"]
+            except EventConflict:
+                return "conflict"
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            results = list(ex.map(submit, [a,b]))
+        self.assertCountEqual(results, [1,"conflict"])
+        self.assertTrue(process_one(self.cfg))
+        with connect(self.cfg) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM telemetry_events WHERE source=%s", (self.source,)).fetchone()[0], 1)

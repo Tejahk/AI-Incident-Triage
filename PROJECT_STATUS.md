@@ -97,3 +97,64 @@ drain improved, not a demonstrated end-to-end throughput improvement. No limits 
   laptop overload causes. No capacity or concurrency limits increased; no 500,000-request
   run or capacity claim. GitHub Actions for this checkpoint pending push.
 - Phase 3 remains unstarted.
+
+## Phase 2 extension: Admission-path optimization (2026-12-19)
+
+Resumed at `d1753a6b830000c13327546437bbe9e4434337b2`; GitHub Actions run #4
+(50481215095) independently verified successful.
+
+### Laptop retest (user-reported, before this checkpoint)
+- Medium 500 requests/s: 5203/10000 accepted and persisted (52.03%); 4797
+  `inflight_limit` rejections, HTTP p95 208.83 ms, zero lost accepted events,
+  zero dead jobs. Previous medium: 4107/10001 accepted, p95 239.64 ms.
+- In-flight rejection is now evidenced, but increasing in-flight limits alone
+  cannot eliminate time spent waiting on DB connections and shared rate/capacity rows.
+
+### Controlled local HTTP comparison
+Two loopback APIs and two workers, PostgreSQL 17.12, 1000 simulated requests
+nominally 500/s, 64 client threads max, unique source per run. Configurations are
+in-flight/pool **per API process**, with worker settings unchanged; no default
+limits increased. Raw measurements in `loadtests/results/concurrency-2026-12-19/`.
+
+| Config | Baseline accepted | Baseline HTTP p95 ms | Final accepted (individual runs) | Final HTTP p95 ms |
+| --- | ---: | ---: | --- | --- |
+| 16/8 (default) | 511 | 263.22 | 835, 909 | 193.63, 172.93 |
+| 24/8 | 459 | 322.24 | 902, 958 | 190.74, 171.16 |
+| 24/12 | 486 | 345.01 | 904 | 227.35 |
+
+All completed comparisons reconciled accepted/reserved/materialized counts,
+zero outstanding capacity. Corrected repeats explicitly verified 0 dead and
+0 inconsistent; all overloads were `inflight_limit`. One initial 24/12 run
+aborted at a stale reconciliation snapshot (query preceded queue drain); later SQL
+showed 911 reservations, 911 materialized, 0 pending/dead/inconsistent. No HTTP
+acceptance figure claimed for that aborted run; fixed harness to query after drain.
+
+Default 16/8 baseline versus final repeat: cumulative API pool wait 23230 -> 881 ms,
+queued acquisitions 980 -> 178, total sampled lock observations 1009 -> 10.
+These are approximate repeated lock observations, not unique incidents or exact
+wait duration. Function execution is attributed to its outer SQL query, so inner
+capacity-row observations are not directly comparable. A preliminary rate-autocommit
++ pipeline-only trial largely eliminated sampled rate-row waits but shifted contention
+to capacity; the final database-function change superseded that pipeline.
+
+### Implementation and guarantees
+- Atomic rate UPSERT in autocommit releases the rate row immediately, preserves
+  global per-origin fixed windows, still precedes body reading, and restores pool mode.
+- Migration 003: one invoker-rights PostgreSQL function atomically reserves identities,
+  checks concurrent conflicts, inserts durable jobs, checks deferred FK and guards
+  queue capacity. Implicit commit precedes 202; conflict or over-capacity rolls back
+  all reservations/jobs. Byte accounting matches previous JSON encoding, including
+  partial replay. No limits raised; no change to the synchronous contract or auth.
+- 28/28 backend against real PostgreSQL, 2/2 collector passed. Added partial replay,
+  exact byte accounting, concurrent conflicting admission, budget rollback and pool
+  mode regression coverage. Unchanged frontend was not rerun.
+- Added guarded loopback HTTP concurrency diagnostic and measured result records.
+
+### Remaining limits and handoff
+- No tested config met the >99% acceptance target; 958/1000 is the best short local
+  result, not sustained or laptop capacity. Keep default 16/8 until laptop testing.
+- Apply migration 003 in Docker and verify Actions; run smoke/small then medium on
+  laptop with the new checkpoint, compare reason counters, pool waits and reconcile.
+  Consider bounded 24/8 only after confirming total DB connection/headroom budget;
+  24/12 did not demonstrate further improvement. No 500k benchmark attempted.
+- No change to Phase 3 status.

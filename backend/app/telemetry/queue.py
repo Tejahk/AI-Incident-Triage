@@ -1,8 +1,11 @@
 """Transactional queue admission and batch processing. A committed job is durable."""
 import json
+
+import psycopg
+from psycopg.types.json import Jsonb
 from uuid import uuid4
 
-from app.telemetry.storage import pooled, prepare, reserve, persist
+from app.telemetry.storage import EventConflict, pooled, prepare, persist
 
 
 class RateLimited(Exception):
@@ -16,7 +19,12 @@ class QueueFull(Exception):
 def rate_limit(settings, origin):
     # Fixed one-second windows, shared across replicas and both ingestion paths.
     with pooled(settings) as conn:
-        row = conn.execute("""
+        # A single atomic UPSERT does not need a separate BEGIN/COMMIT trip.
+        # Autocommit releases the shared rate-row lock as the statement finishes.
+        # Restore the pooled connection's transactional default even on failure.
+        conn.autocommit = True
+        try:
+            row = conn.execute("""
             INSERT INTO ingestion_rate (origin, window_start, requests)
             VALUES (%s, date_trunc('second', clock_timestamp()), 1)
             ON CONFLICT (origin) DO UPDATE SET
@@ -26,35 +34,40 @@ def rate_limit(settings, origin):
             WHERE ingestion_rate.window_start<excluded.window_start
                OR ingestion_rate.requests<%s
             RETURNING requests
-        """, (origin, settings.ingest_rate_per_second)).fetchone()
+            """, (origin, settings.ingest_rate_per_second)).fetchone()
+        finally:
+            conn.autocommit = False
         if not row:
             raise RateLimited
 
 
 def enqueue(settings, origin, batch):
-    from psycopg.types.json import Jsonb
     rows = prepare(batch)
-    job_id = uuid4()
+    # Preserve the exact previous byte-budget calculation even for partially new batches.
+    rows_with_sizes = [
+        {**row, "byte_size": len(json.dumps(row, ensure_ascii=True).encode())}
+        for row in rows
+    ]
     with pooled(settings) as conn:
-        fresh, jobs = reserve(conn, origin, rows, job_id)
-        if fresh:
-            byte_count = len(json.dumps(fresh, ensure_ascii=True).encode())
-            # Do all job/FK work before locking the hot shared capacity row.
-            conn.execute("""
-                INSERT INTO ingestion_jobs (id, origin, payload, event_count, byte_count)
-                VALUES (%s,%s,%s,%s,%s)
-            """, (job_id, origin, Jsonb(fresh), len(fresh), byte_count))
-            conn.execute("SET CONSTRAINTS telemetry_identities_job_id_fkey IMMEDIATE")
-            admitted = conn.execute("""
-                UPDATE ingestion_capacity SET jobs=jobs+1, events=events+%s, bytes=bytes+%s
-                WHERE singleton AND jobs+1<=%s AND events+%s<=%s AND bytes+%s<=%s
-                RETURNING jobs
-            """, (len(fresh), byte_count, settings.queue_max_jobs, len(fresh),
-                  settings.queue_max_events, byte_count, settings.queue_max_bytes)).fetchone()
-            if not admitted:
-                raise QueueFull
-    return {"origin": origin, "queued": len(fresh), "duplicates": len(batch.events)-len(fresh),
-            "job_ids": jobs}
+        # One server-side atomic statement: no client round trips while holding
+        # the shared capacity row; success is returned only after implicit commit.
+        conn.autocommit = True
+        try:
+            result = conn.execute("""
+                SELECT admit_telemetry_batch(%s,%s,%s,%s,%s,%s)
+            """, (origin, uuid4(), Jsonb(rows_with_sizes), settings.queue_max_jobs,
+                  settings.queue_max_events, settings.queue_max_bytes)).fetchone()[0]
+        except psycopg.Error as exc:
+            if exc.sqlstate == "P1001":
+                raise QueueFull from None
+            if exc.sqlstate == "P1002":
+                raise EventConflict from None
+            raise
+        finally:
+            conn.autocommit = False
+    return {"origin": origin, "queued": result["queued"],
+            "duplicates": len(batch.events)-result["queued"],
+            "job_ids": sorted(result["job_ids"])}
 
 
 WORKER_BATCH_JOBS = 8

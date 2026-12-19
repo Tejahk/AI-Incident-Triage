@@ -78,3 +78,31 @@ with two worker threads. Sampled lock observations come from pg_stat_activity ev
 approximately 10 ms; repeated sightings of a waiter are not distinct lock incidents.
 Use the same resource budget/configuration for comparisons. Never extrapolate
 the separately measured worker drain rate to sustained end-to-end HTTP capacity.
+
+### Bounded HTTP concurrency/pool comparison
+
+`concurrency_profile.py` sends exactly 1,000 unique simulated events to two
+loopback API processes at a nominal 500 requests/s with at most 64 client threads.
+It samples PostgreSQL locks, captures reason headers, per-replica pool deltas,
+HTTP p95 (all responses and accepted responses), and reconciles a fresh SQL snapshot
+after the queue drains. It is a short diagnostic, not k6 or a capacity certification.
+A function call may appear in pg_stat_activity as the outer SQL statement rather
+than the inner relation; compare total lock samples, not inferred inner-row counts.
+
+On an isolated local developer/test database only, run migrations, start two
+workers and two API instances on loopback ports 18000 and 18001 with the same
+credentials and the desired `INGEST_CONCURRENCY` and `DB_POOL_SIZE` per API.
+Keep the rate limit at 500/s for a comparable diagnostic. PowerShell or shell
+environment variables must be set privately; do not expose database credentials.
+From the repository root, using the backend virtual environment:
+
+```sh
+CONFIRM_AUTHORIZED=YES PYTHONPATH=backend python loadtests/concurrency_profile.py
+```
+
+Try 16/8, then 24/8, then 24/12 only if connection/memory budgets permit; restart
+the two APIs between runs to apply config. Keep authenticated ingestion limits,
+the worker count and the database identical. Do not use the script on a running
+production workload. Measured execution-environment results are preserved under
+`results/concurrency-2026-12-19/`. Repeat ordinary k6 smoke and medium on the laptop
+after migration 003; do not raise the defaults based on a two-second test.

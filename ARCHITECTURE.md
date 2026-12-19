@@ -70,3 +70,12 @@ The single database and shared counter rows can bottleneck high-rate bursts; no 
 of 500,000 requests being supported until measured on adequate authorized infrastructure.
 
 The worker claims up to eight jobs per transaction and bulk-materializes by origin; a failed group rolls back to a savepoint before per-job isolation. Admission checks deferred identity references before taking the hot capacity lock. Rejection headers and process-local origin counters distinguish overload paths; client-side k6 counters aggregate across API replicas.
+
+Migration 003 moves normalized asynchronous reservation, fingerprint check, job
+creation, deferred foreign-key check and guarded capacity accounting into one
+invoker-rights PostgreSQL function. Its atomic single-statement transaction
+commits before a 202 receipt, or rolls back fully on conflict/capacity denial.
+The rate counter also uses an atomic single-statement transaction to release its
+lock without an extra round trip. Connections are restored to transactional mode
+before returning to the bounded pool. Request authentication, body limits,
+per-process in-flight caps and rate-before-body behavior are unchanged.

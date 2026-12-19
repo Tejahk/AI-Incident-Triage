@@ -163,3 +163,5 @@ the native collector still has no disk-backed client-side spool before successfu
 
 See [load test procedure](loadtests/README.md) for authorized progressive k6 profiles and
 SQL reconciliation. The 500,000-request target remains unverified.
+
+Migration 003 consolidates async admission into an atomic database function; deploy through the usual migration service before starting the updated APIs. No changes to queue/rate or concurrency defaults. See the [bounded HTTP concurrency diagnostic](loadtests/README.md) for measured comparisons and the next laptop retest.
