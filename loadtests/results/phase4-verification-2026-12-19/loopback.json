@@ -1,0 +1,37 @@
+{
+  "source": "concurrency-3f461842210a421dbdddc31c2aba9acf",
+  "requests": 1000,
+  "nominal_rate": 500,
+  "elapsed_seconds": 2.002121729999999,
+  "requests_per_second": 499.47012962093993,
+  "statuses": {
+    "202": 1000
+  },
+  "rejections": {},
+  "accepted_p95_ms": 2.4821320500848287,
+  "all_p95_ms": 2.4821320500848287,
+  "materialized": 1000,
+  "reserved": 1000,
+  "dead": 0,
+  "inconsistent": 0,
+  "lock_samples": {},
+  "pool_deltas": [
+    {
+      "requests_num": 1002,
+      "requests_queued": 3,
+      "requests_wait_ms": 2,
+      "requests_errors": 0
+    },
+    {
+      "requests_num": 1002,
+      "requests_queued": 4,
+      "requests_wait_ms": 2,
+      "requests_errors": 0
+    }
+  ],
+  "outstanding": {
+    "jobs": 0,
+    "events": 0,
+    "bytes": 0
+  }
+}

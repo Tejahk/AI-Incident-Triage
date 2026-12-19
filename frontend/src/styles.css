@@ -41,7 +41,7 @@ button:disabled { opacity: .7; cursor: wait; }
 .skip-link { position: absolute; top: -100px; left: 15px; background: #fff; padding: 10px; z-index: 10; }
 .skip-link:focus { top: 10px; }
 @media (max-width: 720px) {
-  .workspace { grid-template-columns: 1fr; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .sidebar { padding: 16px; }
   .brand { padding-bottom: 14px; }
   .sidebar-footer { display: none; }

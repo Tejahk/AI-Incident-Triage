@@ -235,3 +235,76 @@ acceptance pending.
   key. Phase 2/3 performance/reconciliation remains outstanding. Individual
   operator accounts, TLS and public deployment hardening remain pending.
 - Next: accept Phase 4 only after manual verification; Phase 5 not started.
+
+### Phase 4 verification (2026-12-19)
+
+Verified clean main at `f8de98d1703366915d489b7c831b94a5f1b1dfb2` before work,
+restored from the verified Git bundle. Phase 5 remains unstarted.
+
+- GitHub Actions Foundation checks #7 (run 50493610780), triggered by push
+  for `f8de98d`: completed successfully. This verification commit has not
+  been pushed or run by Actions.
+- PostgreSQL 17.12: migrations 001-005 applied; populated 004-to-005 upgrade
+  independently verified on a disposable database. One existing simulated
+  event, incident and evidence timeline row survived; five migrations and zero
+  analyses after upgrade. Reapplying migration 005 was idempotent.
+- End-to-end local services: two loopback API replicas, two ingestion workers,
+  detector, analysis worker (mock mode), production React build via Vite preview.
+  Actual HTTP API/database readiness and correlated simulated evidence verified.
+  Compose YAML parses, but Docker runtime/CLI and daemon are unavailable, so
+  container startup and migration service exit status cannot be verified here.
+- Desktop 1440x900 and mobile 400x689: Chromium headless screenshots visually
+  inspected; actual UI sign-in, two-event correlation, mock analysis, evidence
+  citations, metadata, desktop accept and mobile reject persisted. No page
+  errors, document horizontal overflow or automatic recovery actions; SQL
+  confirmed both reviews, mock inference labels, null token counts and unchanged
+  open incident. Mobile table scroll remains intentionally contained.
+- Confirmed defects fixed: mobile grid's auto minimum expanded a 400px document
+  to 674px and obstructed touch interaction; changed the mobile column to
+  `minmax(0,1fr)` and verified the 400px layout and touch flow after rebuild.
+  Analysis regression's disabled/real-opt-in assumptions now explicitly set
+  test settings instead of inheriting the local AI_PROVIDER environment.
+  No runtime analysis/authentication/ingestion behavior changed.
+- Regression: 38/38 backend against PostgreSQL with AI_PROVIDER=mock, 2/2
+  collector, 8/8 frontend (48/48); production TypeScript build and pip check pass.
+
+#### Measured local performance and reconciliation
+
+Existing `loadtests/concurrency_profile.py` on isolated loopback infrastructure,
+PostgreSQL 17.12, two APIs (16 inflight/8 pool each), two ingestion workers,
+detector and mock analysis worker running, nominal 500 requests/s, 64 client
+threads maximum. Nine logical CPUs visible; exact host capacity not established.
+This is an INFO-log ingestion-only diagnostic, not detector-candidate throughput,
+concurrent model inference, k6, or laptop/production performance.
+
+- 1,000/1,000 HTTP 202 accepted; 499.47 requests/s over 2.0021 seconds;
+  all-response and accepted p95 2.48 ms. No overload or unexpected responses.
+- Fresh SQL reconciliation: 1,000 reservations, 1,000 materialized, 0 pending,
+  0 dead, 0 inconsistent, 0 outstanding jobs/events/bytes. No accepted loss
+  for this isolated run. Raw output:
+  `loadtests/results/phase4-verification-2026-12-19/loopback.json`.
+- The benchmark does not establish the 500,000-request target or close the
+  laptop medium profile's unmet acceptance/drop thresholds. Laptop SQL records,
+  raw k6 summary and detector-enabled candidate/load measurements are not
+  available here. k6 CLI is unavailable; no dropped-iteration metric is claimed.
+
+#### Remaining blockers and next step
+- Genuine OpenAI inference not attempted: no provider credential configured,
+  and provider-network access is not available in this environment. Mock
+  and stubbed transport tests are not genuine model inference. Operator
+  must explicitly configure a privately held valid API key, a compatible
+  model and AI_PROVIDER=openai on authorized infrastructure; keep
+  AI_ALLOW_REAL=false for simulated verification. Request analysis on a
+  two-record correlated simulated incident and verify completed model label,
+  citations, actual provider metadata, usage and review.
+- On laptop, preserve the database volume and existing credentials, run
+  `docker compose up --build -d --scale api=2 --scale worker=2`,
+  `docker compose ps -a` and `docker compose logs --no-color migrate`;
+  verify migration 005 exit 0 and healthy services including analysis worker.
+  Re-run authorized k6 smoke/small/medium profiles and reconcile each source
+  using `loadtests/reconcile.sql`; also reconcile the previous laptop final
+  run against its original source. Never increase scale past available capacity.
+- Push reviewed verification checkpoint and confirm GitHub Actions for the
+  new commit. Phase 4 local mock visual verification passed; full acceptance
+  still pending Docker, genuine inference and laptop reconciliation/performance.
+  Phase 5 requires explicit approval.

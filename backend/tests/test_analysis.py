@@ -65,7 +65,7 @@ class EvidenceTests(unittest.TestCase):
 
 class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_no_inference_for_insufficient_or_real_without_opt_in(self):
-        settings = Settings(ai_provider="openai")
+        settings = Settings(ai_provider="openai",ai_allow_real=False)
         with patch("app.analysis.provider.call_openai",new_callable=AsyncMock) as call:
             result = await analyze(settings,"openai","gpt-test",EVIDENCE[:1],"simulated")
             self.assertEqual((result.status,result.kind),("abstained","none"))
@@ -76,7 +76,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_mock_and_model_metadata_retry_and_invalid_output(self):
         mocked = await analyze(Settings(ai_provider="mock"),"mock","deterministic-mock",EVIDENCE,"simulated")
         self.assertEqual((mocked.status,mocked.kind,mocked.input_tokens),("completed","mock",None))
-        settings = Settings(ai_provider="openai")
+        settings = Settings(ai_provider="openai",ai_allow_real=False)
         with patch("app.analysis.provider.call_openai",new_callable=AsyncMock) as call:
             call.side_effect = [ProviderError("provider_timeout",True),(mock(EVIDENCE),"gpt-test-version",123,45)]
             result = await analyze(settings,"openai","gpt-test",EVIDENCE,"simulated")
@@ -132,7 +132,7 @@ class AnalysisAuthTests(unittest.TestCase):
 @unittest.skipUnless(os.getenv("RUN_DB_INTEGRATION")=="1","requires real PostgreSQL")
 class AnalysisIntegrationTests(unittest.TestCase):
     def test_durable_analysis_origin_scope_review_and_expired_lease(self):
-        settings = cfg().model_copy(update={"ai_provider":"mock"})
+        settings = cfg().model_copy(update={"ai_provider":"mock","ai_allow_real":False})
         migrate(settings)
         source = "analysis-test-"+uuid4().hex
         trace = uuid4().hex
@@ -160,7 +160,7 @@ class AnalysisIntegrationTests(unittest.TestCase):
             base = f"/api/ops/incidents/{sim}/analyses"
             self.assertEqual(client.get(base,headers=headers(OPS_REAL)).status_code,404)
             self.assertEqual(client.post(base,headers=headers(OPS_REAL)).status_code,404)
-            app.dependency_overrides[get_settings] = cfg
+            app.dependency_overrides[get_settings] = lambda: cfg().model_copy(update={"ai_provider":"disabled"})
             self.assertEqual(client.post(base,headers=headers(OPS_SIM)).status_code,403)
             app.dependency_overrides[get_settings] = lambda: settings
             queued = client.post(base,headers=headers(OPS_SIM))
