@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { request } from './operationsApi';
+import AnalysisPanel from './AnalysisPanel';
 import { ChevronRight, LogOut, RefreshCw, Search } from 'lucide-react';
 
 type Origin = 'real' | 'simulated';
@@ -28,11 +30,6 @@ function useData<T>(token: string, path: string | null, revision: number) {
   return state.key === key ? state : { key };
 }
 
-async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch('/api/ops' + path, { ...init, cache: 'no-store', headers: { Authorization: 'Bearer ' + token, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } });
-  if (!response.ok) throw new Error(response.status === 401 ? 'Invalid operator credential. Sign out and try again.' : response.status === 409 ? 'Incident state changed. Refresh and retry.' : 'Request failed (' + response.status + ').');
-  return response.json() as Promise<T>;
-}
 const time = (value: string) => new Date(value).toLocaleString();
 const status = (value: string) => value.replaceAll('_', ' ');
 const severities = ['low', 'medium', 'high', 'critical'];
@@ -72,6 +69,7 @@ function Detail({ token, id, revision, refresh, close }: { token: string; id: nu
         {item.status === 'in_progress' && <form onSubmit={e => { e.preventDefault(); void change('resolve', { resolution }); }}><label>Resolution notes<textarea required maxLength={1000} value={resolution} onChange={e => setResolution(e.target.value)} /></label><button disabled={busy}>Resolve incident</button></form>}
         {item.status === 'resolved' && <button disabled={busy} onClick={() => void change('reopen')}>Reopen incident</button>}
       </div>{error && <p role="alert" className="notice">{error}</p>}
+      <AnalysisPanel token={token} incidentId={id} />
       <h3>Evidence and activity timeline</h3>
       {timeline.error ? <p role="alert">{timeline.error}</p> : !timeline.data ? <p role="status">Loading timeline…</p> : <ol className="timeline">{timeline.data.items.map(entry => <li key={entry.id}><strong>{status(entry.action)}</strong><small>{time(entry.recorded_at)} · {entry.actor}</small>{entry.event_pk ? <><p>Event #{entry.event_pk} · {entry.source} · {entry.kind} · {entry.observed_at && time(entry.observed_at)}</p><details><summary>Telemetry evidence</summary><pre>{JSON.stringify(entry.payload, null, 2)}</pre></details></> : <pre>{JSON.stringify(entry.details, null, 2)}</pre>}</li>)}</ol>}
       <Pager cursor={cursor} next={timeline.data?.next_cursor} onChange={setCursor} />

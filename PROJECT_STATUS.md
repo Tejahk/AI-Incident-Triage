@@ -197,3 +197,41 @@ No post-Phase-3 load benchmark has been run.
 - Next: apply migration 004 on laptop, verify detector and operator credentials,
   desktop/mobile dashboard, CI and SQL reconciliation; rerun bounded authorized
   load profiles with detector enabled. Phase 4 not started.
+
+### Phase 3 manual acceptance (user-reported)
+- User accepted Phase 3 from `496e412`; simulated payment-service application
+  error incident manually assigned to Sai Teja, moved to in progress, resolved
+  with notes, and evidence/transition timeline verified. This records reported
+  manual acceptance, not new independent CI or benchmark evidence.
+- Phase 3 performance verification remains pending: laptop medium profile
+  threshold failures and SQL reconciliation are unchanged; no detector-enabled
+  benchmark or 500,000-request capacity claim.
+
+## Phase 4: evidence-grounded AI analysis
+
+**Status:** Implemented and locally verified; genuine provider and manual
+acceptance pending.
+- Migration 005 retains origin-scoped evidence snapshots, bounded analysis jobs,
+  validated results, requested/reported model, latency, available provider token
+  usage, attempt and failure metadata, and explicit review notes/decision.
+- Configurable disabled/mock/OpenAI modes; independent worker, per-attempt
+  deadline and maximum two transient retries, durable job failure/lease handling,
+  no recovery execution. Real-origin external inference requires explicit opt-in.
+- At most 20 linked records; raw logs, identifiers and arbitrary attributes
+  omitted, service aliases and allowlisted features only. Insufficient evidence
+  abstains locally; strict JSON schema and citation membership validation reject
+  unsupported IDs/malformed output. Sensitive output checks and no provider tools.
+  Semantic grounding and redaction are not infallible; no correctness claim for
+  model-generated hypotheses. Provider usage unknown on failed calls is not
+  fabricated.
+- UI: analysis history, ranked hypotheses and citations, uncertainty, advisory
+  recovery suggestions, abstention/failure states, explicit mock/model labeling,
+  metadata and human accept/reject review. Existing origin scopes preserved.
+- Verification: 38/38 backend tests with isolated PostgreSQL 17.12, 2/2 collector,
+  8/8 frontend (48/48); TypeScript production build and dependency check passed.
+  Provider integration tested with stubbed transport, not external inference.
+- Remaining: apply migration 005 and verify Compose/CI, desktop/mobile analysis
+  UI, authorized genuine inference and token metadata with a configured provider
+  key. Phase 2/3 performance/reconciliation remains outstanding. Individual
+  operator accounts, TLS and public deployment hardening remain pending.
+- Next: accept Phase 4 only after manual verification; Phase 5 not started.

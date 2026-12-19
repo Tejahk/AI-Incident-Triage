@@ -1,6 +1,6 @@
 # AI-Powered Log & Incident Triage Assistant
 
-Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 3 adds deterministic incident detection, cross-service evidence correlation and operator workflows on top of the durable telemetry pipeline. No AI findings are generated.
+Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 4 adds opt-in, evidence-grounded incident analysis and human review to the durable telemetry and deterministic incident pipeline.
 
 ## Run the foundation
 
@@ -225,3 +225,71 @@ is trusted. Operator queries use their own pool (two connections per API replica
 and a four-request in-flight limit. Budget these and the two detector connections
 alongside existing API/worker pools. Detector backlog and search cost should be
 monitored; Phase 2 burst throughput has not been remeasured with the detector enabled.
+
+## Phase 4: evidence-grounded AI analysis
+
+Analysis is disabled by default. Configure the private root `.env` and rebuild
+with `docker compose up --build -d` (preserve existing replica counts and volume).
+Migration 005 adds the analysis queue and review history; the `analysis` service
+runs the independent worker. For local non-Docker use, run
+`python -m app.analysis.worker` in a separate backend terminal.
+
+| Setting | Purpose |
+| --- | --- |
+| AI_PROVIDER | disabled (default), mock (deterministic demonstration), or openai (external inference) |
+| AI_MODEL | Configurable OpenAI model supporting strict JSON-schema Chat Completions; default gpt-4.1-mini |
+| AI_API_KEY | Provider API key; keep private, supplied only to the Compose analysis worker |
+| AI_ALLOW_REAL | false by default; explicit opt-in for transmitting minimized real telemetry to the provider |
+| AI_TIMEOUT_SECONDS | Total deadline per provider attempt, default 15, range 1-20 seconds |
+
+Open the incident register using an operator token, select an incident, open
+**Incident analysis**, and request analysis. Mock mode makes no external calls,
+does not measure provider tokens, and is visibly labeled. For a demonstration
+with useful evidence, use the simulated collector credential and an incident with
+at least two distinct diagnostic records, such as a trace error and correlated
+timeout log. A single error log can legitimately trigger Phase 3 detection but
+must abstain from Phase 4 root-cause analysis. Review the original evidence and
+submit explicit accept or reject notes; review neither resolves the incident nor
+runs any action. Earlier analyses remain in paginated history.
+
+For genuine inference use `AI_PROVIDER=openai`, a compatible model, and a valid
+API key obtained from the provider. No credential should be pasted into the UI or
+chat. Only simulated-origin requests can use the external provider by default.
+Before enabling real-origin inference, obtain authorization for external processing
+and review the provider's data handling terms. OpenAI requests use a fixed HTTPS
+endpoint with no redirects, tools, raw telemetry, or operator notes; `store:false`
+is requested but does not guarantee zero provider-side retention.
+
+Evidence is minimized to at most 20 recent incident-linked records. Only stable
+database event IDs, per-snapshot pseudonyms, normalized log severity and
+allowlisted signal labels, trace status/duration, and supported metric values
+leave storage. Raw log messages, service/source names, trace IDs, arbitrary
+attributes, operations and notes are omitted. Redaction is intentionally lossy;
+that can reduce analysis quality. Avoid collecting secrets or personal data in
+the first place. The model must rank hypotheses, state uncertainty, cite only
+supplied evidence IDs, and recommend human-reviewed actions, or abstain. Local
+schema, citation, size and sensitive-output checks reject malformed responses.
+Citation membership does not prove semantic support or causality. No output is
+executed, and no AI accuracy or production security guarantee is asserted.
+
+| Operator endpoint | Purpose |
+| --- | --- |
+| POST /api/ops/incidents/{id}/analyses | Queue or return existing active analysis (202) |
+| GET /api/ops/incidents/{id}/analyses | History, optional limit/before cursor and availability |
+| POST /api/ops/incidents/{id}/analyses/{analysis_id}/review | decision accepted/rejected and mandatory notes |
+
+Analysis jobs are scoped by the same operator credential origin as incidents.
+One active job per incident, 20 outstanding globally and 10 admissions/minute per
+origin bound analysis work across API replicas. A standalone worker uses a
+separate DB pool; no DB connection is held during model inference. At most two
+provider attempts are made for timeout/transport/retryable HTTP failures.
+Invalid output, refusal or incomplete output is a retained failure, not a
+fallback diagnosis. Expired worker leases are retained as failures; a human
+can request a new analysis. Provider metadata and reported input/output tokens
+are saved when available; latency covers the worker's provider attempts and retry
+delay, not queue waiting. Unknown token usage (including failed attempts) is
+never estimated, and mock/local abstention has no provider token count.
+
+No live provider inference was performed in this development environment.
+Tests use deterministic mock mode and a stubbed HTTP transport. Phase 5 evaluation
+is not implemented.

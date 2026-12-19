@@ -34,11 +34,11 @@ PostgreSQL 17 (named volume in Compose)
 - Frontend requests use the same origin; no unrestricted cross-origin policy is required.
 - Container processes run unprivileged; database and API ports are not published in Compose.
 - The health interface presents current check results and their timestamp. API failure implies unknown database state rather than an invented diagnosis.
-- Phase 3 adds origin-scoped operator credentials and workflows, without individual user accounts or AI services. Public deployment requires individual authentication, TLS, authorization, rate limiting, and further security review before exposing sensitive workflows.
+- Phase 3 adds origin-scoped operator credentials and workflows, without individual user accounts. Public deployment requires individual authentication, TLS, authorization, rate limiting, and further security review before exposing sensitive workflows.
 
 ## Planned, not implemented
 
-Future modules will separate AI-assisted analysis and evaluation. These boundaries will be reviewed before each milestone.
+Future modules will separate evaluation and deployment hardening. These boundaries will be reviewed before each milestone.
 
 ## Phase 2 telemetry pipeline
 
@@ -108,5 +108,37 @@ connection pool; queries inherit statement/lock timeouts. Telemetry payloads
 are treated as untrusted data and rendered as text. The React operations
 dashboard displays only scoped real database results and has explicit real versus
 simulated labels, loading, error and empty states. The health interface remains
-available. No individual user identity, AI diagnosis, or production deployment is
-claimed.
+available. No individual user identity or production deployment is claimed.
+
+## Phase 4 analysis boundary
+
+An authenticated operator queues an origin-scoped incident analysis. Admission
+snapshots the latest 20 linked evidence records, converts them to allowlisted
+features with pseudonymized service identifiers, and stores the resulting JSON
+in migration 005's `incident_analyses` table. Original telemetry remains in
+PostgreSQL. Neither ingestion nor detection invokes a model. The database
+enforces a single active analysis per incident; a nonwaiting advisory lock
+serializes bounded admission. The worker claims pending jobs with SKIP LOCKED
+and a fenced 90-second lease, releases storage before provider IO, then commits
+the outcome. Expiration produces an explicit retained failure rather than
+automatically repeating a potentially charged call. Analysis changes never
+alter the incident status.
+
+`app/analysis/evidence.py` implements data minimization, `schema.py` strict
+validation and citation checks, `provider.py` the mock or OpenAI adapter,
+`storage.py` the durable analysis/review workflow and `worker.py` independent
+processing. AI defaults to disabled; external real-data analysis requires
+explicit configuration. No raw user-controlled instructions are sent:
+log content becomes fixed recognized signal labels, other arbitrary strings are
+omitted, and a fixed system instruction treats evidence as untrusted. The
+provider has no tools and no access to operator credentials or recovery actions.
+Only a validated output is returned; uncertain causal hypotheses require human
+review. Output checking cannot prove factual grounding; Phase 5 evaluation
+remains separate.
+
+The UI distinguishes mock, validated model output, and no validated inference.
+The inference worker persists actual provider-reported usage when present, the
+requested/reported model, elapsed latency, attempts and failure codes. The
+analysis API uses the existing scoped operator pool and four-request cap;
+worker needs two additional DB connections. Account for them in capacity
+planning. No throughput/cost or quality evaluation is claimed.
