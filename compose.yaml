@@ -1,3 +1,17 @@
+x-ingestion-env: &ingestion_env
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: ${POSTGRES_DB:-triage}
+  DB_USER: ${POSTGRES_USER:-triage}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-8}
+  INGEST_CONCURRENCY: ${INGEST_CONCURRENCY:-16}
+  INGEST_RATE_PER_SECOND: ${INGEST_RATE_PER_SECOND:-100}
+  QUEUE_MAX_JOBS: ${QUEUE_MAX_JOBS:-5000}
+  QUEUE_MAX_EVENTS: ${QUEUE_MAX_EVENTS:-20000}
+  QUEUE_MAX_BYTES: ${QUEUE_MAX_BYTES:-67108864}
+  WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-5}
+
 services:
   db:
     image: postgres:17-alpine
@@ -27,11 +41,7 @@ services:
   api:
     build: ./backend
     environment:
-      DB_HOST: db
-      DB_PORT: "5432"
-      DB_NAME: ${POSTGRES_DB:-triage}
-      DB_USER: ${POSTGRES_USER:-triage}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      <<: *ingestion_env
       TELEMETRY_REAL_TOKEN: ${TELEMETRY_REAL_TOKEN:-}
       TELEMETRY_SIMULATED_TOKEN: ${TELEMETRY_SIMULATED_TOKEN:-}
     depends_on:
@@ -42,6 +52,15 @@ services:
       interval: 10s
       timeout: 7s
       retries: 6
+  worker:
+    build: ./backend
+    command: ["python", "-m", "app.telemetry.worker"]
+    environment: *ingestion_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
   web:
     build: ./frontend
     depends_on:

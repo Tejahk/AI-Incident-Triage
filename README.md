@@ -123,3 +123,43 @@ The server derives `origin` from the credential, not the body. It trusts authori
 Local development only; do not ingest secrets or personal data. Public deployment still needs HTTPS, per-collector identity/rotation, rate limits, storage quotas, retention and access control.
 
 Collector tests from root: `python -m unittest collector.test_collect -v`. Backend integration tests exercise migrations and persistence using the same `RUN_DB_INTEGRATION=1` instructions above. Use a dedicated test database.
+
+## Phase 2 scalability extension
+
+The existing synchronous endpoint keeps its 200 response and persistence semantics.
+For durable asynchronous ingestion, send the same authenticated batch to
+`POST /api/telemetry/ingest/async`. A 202 response means the transaction containing
+identity reservations and queue payload committed, not that events are already materialized.
+The receipt contains `origin`, `queued`, `duplicates`, and `job_ids` (existing job IDs
+included for replays; already-materialized synchronous duplicates may have none).
+Both paths share event identities. A change to a reserved ID returns 409 with no partial
+admission. Retries reuse original IDs and payload, including after a lost response.
+
+Authenticated `GET /api/telemetry/jobs/{job_id}` shows pending, completed or dead status
+for the credential's origin. `GET /api/telemetry/monitor` reports origin, pending/dead/completed
+counts, completed events in the last 60 seconds, rolling-window throughput, mean end-to-end
+completion latency, oldest pending age and global outstanding job/event/byte capacity.
+Metrics are for queued ingestion; completed events count processed job events, including ones
+already materialized by a synchronous retry. No fabricated or extrapolated throughput figures.
+
+The queue is PostgreSQL-backed: workers lock one batch with SKIP LOCKED, write all events
+and mark completion in one transaction. If a process dies, PostgreSQL rolls back and releases
+the batch. Failed batches retry with bounded backoff, then remain durably dead-lettered.
+A dead job retains its payload **and capacity reservation** until successful replay. Inspect status
+and investigate failures, then use `docker compose exec worker python -m app.telemetry.worker --requeue JOB_UUID`.
+Do not delete the queue/volume or unresolved jobs. Database durability and disaster recovery
+still depend on PostgreSQL durable storage and backups.
+
+Existing deployments: keep the original volume and tokens; optionally copy new settings
+from .env.example, then run `docker compose up --build -d --scale api=2 --scale worker=2`.
+The migration service backfills identities from existing events before new replicas start.
+Nginx resolves Docker DNS for API replicas. Each API/worker has a bounded connection pool;
+size total pools (replicas times DB_POOL_SIZE) below PostgreSQL max_connections with
+headroom. Rate limits are shared per credential origin via PostgreSQL fixed one-second windows.
+Per-process in-flight requests, body size/read deadline, connection pool waiting and queue
+job/event/byte capacity are bounded. 429 and 503 are retryable (Retry-After: 1 when generated
+by ingestion); exponential backoff and identical IDs are required. The server queue is durable;
+the native collector still has no disk-backed client-side spool before successful acceptance.
+
+See [load test procedure](loadtests/README.md) for authorized progressive k6 profiles and
+SQL reconciliation. The 500,000-request target remains unverified.

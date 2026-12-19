@@ -45,6 +45,12 @@ class ClientMixin:
 
 
 class APITests(ClientMixin, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        limiter = patch("app.api.telemetry.rate_limit")
+        limiter.start()
+        self.addCleanup(limiter.stop)
+
     @patch("app.api.telemetry.store_batch", return_value=(3, 0))
     def test_normalization_and_server_assigned_origin(self, store):
         res = self.post([event(), event("metric"), event("trace")])
@@ -99,6 +105,7 @@ class StorageTests(ClientMixin, unittest.TestCase):
     def clean(self):
         with connect(settings()) as conn:
             conn.execute("DELETE FROM telemetry_events WHERE source = %s", (self.source,))
+            conn.execute("DELETE FROM telemetry_identities WHERE source = %s", (self.source,))
 
     def test_persistence_idempotent_migration_duplicates_and_conflict(self):
         events = [event(k, source=self.source) for k in ("log", "metric", "trace")]
@@ -113,4 +120,4 @@ class StorageTests(ClientMixin, unittest.TestCase):
             rows = conn.execute("SELECT origin, kind FROM telemetry_events WHERE source = %s", (self.source,)).fetchall()
             self.assertEqual(len(rows), 6)
             self.assertEqual({row[0] for row in rows}, {"real", "simulated"})
-            self.assertEqual(conn.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 2)

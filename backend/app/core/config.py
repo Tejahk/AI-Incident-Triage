@@ -12,6 +12,13 @@ class Settings(BaseSettings):
     db_name: str = "triage"
     db_user: str = "triage"
     db_password: SecretStr = SecretStr("")
+    db_pool_size: int = Field(default=8, ge=1, le=64)
+    ingest_concurrency: int = Field(default=16, ge=1, le=128)
+    ingest_rate_per_second: int = Field(default=100, ge=1, le=100000)
+    queue_max_jobs: int = Field(default=5000, ge=1)
+    queue_max_events: int = Field(default=20000, ge=1)
+    queue_max_bytes: int = Field(default=67108864, ge=1024)
+    worker_max_attempts: int = Field(default=5, ge=1, le=20)
     telemetry_real_token: SecretStr = SecretStr("")
     telemetry_simulated_token: SecretStr = SecretStr("")
 

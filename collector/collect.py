@@ -68,7 +68,7 @@ def deliver(endpoint, token, batch):
     data = json.dumps(batch, allow_nan=False).encode()
     request = urllib.request.Request(validate_url(endpoint), data=data, method="POST",
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
-    # Retries reuse the same event IDs and payload. Do not retry client errors.
+    # Retries reuse the same event IDs and payload. Retry 429 and server errors.
     for attempt in range(3):
         try:
             with opener().open(request, timeout=10) as response:
@@ -79,7 +79,7 @@ def deliver(endpoint, token, batch):
         except urllib.error.HTTPError as exc:
             status = exc.code
             exc.close()
-            if status < 500 or attempt == 2:
+            if (status < 500 and status != 429) or attempt == 2:
                 raise RuntimeError(f"Ingestion failed: HTTP {status}") from None
         except (OSError, urllib.error.URLError):
             if attempt == 2:

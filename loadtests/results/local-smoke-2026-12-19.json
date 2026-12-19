@@ -1,0 +1,1 @@
+{"source": "smoke-74c56403e9924a7a9de99d474b38bcae", "requests": 200, "statuses": {"202": 200}, "seconds": 0.6951514440002029, "requests_per_second": 287.7070913484884, "p50_ms": 25.91728199990939, "p95_ms": 49.96936614977585}

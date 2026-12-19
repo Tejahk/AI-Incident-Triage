@@ -53,3 +53,18 @@ Real and simulated data share a table with separately authenticated, server-assi
 origin labels. Credential holders are trusted; the label is not an attestation of truth.
 The native collector measures disk utilization and a live HTTP request, generating
 a request log, metrics and a measured span. No sample telemetry is automatically generated.
+
+## Scalable ingestion extension
+
+PostgreSQL identity reservations are shared between both ingestion routes. The asynchronous
+route commits reservations, a queue job and capacity accounting atomically. Independent
+workers use transaction-scoped row locks with SKIP LOCKED for parallel batch materialization.
+A savepoint protects against partial writes on failure; backoff and dead-letter retention are
+durable. On successful processing only, capacity is released and the job payload cleared.
+The worker is restartable without an in-memory lease or acknowledgment race.
+
+API replicas share a PostgreSQL rate counter per origin and admission capacity; local
+concurrency limits and bounded pools restrict each process. Pool size multiplied by API
+and worker replicas plus health/migration/admin connections must fit the DB budget.
+The single database and shared counter rows can bottleneck high-rate bursts; no claim
+of 500,000 requests being supported until measured on adequate authorized infrastructure.
