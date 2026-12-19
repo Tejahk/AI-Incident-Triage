@@ -1,34 +1,39 @@
 # Project Status
 
-## Milestone: Phase 1 foundation
+## Phase 1: Accepted
 
-**Status:** Implemented and locally verified at checkpoint `7cec4b8b11b523b1a2ac2a81df79e2362777aab1`. Final acceptance is blocked by GitHub authentication, Docker runtime and browser rendering access.
+- Foundation checkpoint: `7cec4b8b11b523b1a2ac2a81df79e2362777aab1`; finalization checkpoint: `313efd673024a2f48c1b82df93ea86c172c22861`.
+- Remote `main` matched the finalization checkpoint before Phase 2. GitHub Actions Foundation checks run #1 (50471498011) completed successfully, independently verified.
+- User confirmed Docker Compose running, API and PostgreSQL healthy, and desktop and 400x689 mobile rendering visually verified.
+- Original foundation test results: 8 backend + 4 frontend passed, with real PostgreSQL integration and production build.
+
+## Phase 2: Telemetry ingestion
+
+**Status:** Implemented and locally verified, pending Docker/remote CI acceptance.
 
 ### Completed
-- Independent Git repository on `main`, with root AGENTS.md.
-- Modular FastAPI API, environment settings and PostgreSQL readiness probe.
-- React TypeScript interface for live system health, responsive stylesheet and explicit failure states.
-- Dockerfiles, Compose topology, local environment templates, dependency locks and GitHub Actions workflow.
-- README, architecture and roadmap.
+- Bearer-authenticated ingestion of logs, metrics and traces with distinct server-assigned real/simulated origin labels; disabled by default without configured credentials.
+- Bounded request and batch size, strict event schemas, UTC/severity/trace ID normalization, and atomic PostgreSQL persistence.
+- Versioned, checksummed migrations; Compose migration service runs before API startup.
+- Database uniqueness and canonical fingerprints deduplicate retries; conflicting IDs return 409 and roll back the batch.
+- Native Python collector generates an actual HTTP probe log, disk usage and latency metrics, and measured HTTP span; loopback HTTP or trusted HTTPS only.
+- Health API and UI preserved; UI scope text updated. Documentation and automated tests added.
 
-### Verification
-- Backend: 8/8 passing with real PostgreSQL 17.12 (7 foundation tests plus 1 integration test).
-- Frontend: 4/4 passing with Vitest and Testing Library.
-- TypeScript check and production Vite build passed.
-- Live HTTP smoke: built frontend, same-origin health proxy, PostgreSQL connection and liveness passed. When PostgreSQL was stopped, readiness returned 503 and liveness remained 200.
-- npm audit: zero reported vulnerabilities; pip check: no broken requirements.
-- Compose and workflow YAML parsed successfully.
-- Latest finalization check: original checkpoint and Git object integrity verified; clean working tree before this status update. Existing test/build results were preserved without rerunning completed work.
-- GitHub repository confirmed accessible via the connector; local origin points to `https://github.com/Tejahk/AI-Incident-Triage.git`. Remote has no branch refs and no push-triggered Actions runs for the foundation checkpoint.
-- Existing built frontend and API started with real PostgreSQL for a browser verification attempt; readiness returned 200. An isolated Chromium binary was available, but its browser session failed under environment socket restrictions. No visual pass is claimed.
+### Verification (2026-12-19)
+- Backend: 15/15 tests passed with real PostgreSQL 17.12, including migration replay, origin isolation, persistence, duplicate handling and conflict rollback.
+- Collector: 2/2 tests passed, including actual HTTP probe and identical payload retry.
+- Live collector -> FastAPI -> PostgreSQL: 4 real events inserted and verified by SQL (1 log, 2 metrics, 1 trace).
+- Frontend: 4/4 tests passed; TypeScript and production Vite build passed.
+- Compose and CI workflow YAML parsed; Git diff check passed.
 
 ### Blockers and limits
-- Docker executable unavailable in this environment. Docker images and full Compose startup were not executed; validate on a Docker-capable machine.
-- Desktop/mobile visual validation remains pending; Chromium could not open a page in this runtime (NETLINK socket operation not permitted). UI behavior is covered by component tests and HTTP smoke only.
-- Local GitHub CLI has no authenticated session. An authorized browser-based GitHub CLI login on a developer machine is required to push the existing Git history; the connector cannot transfer the original commit as a Git pack. GitHub Actions has not run.
-- Phase 1 is localhost-only. No telemetry, incident management, AI triage or evaluation has been implemented.
+- Phase 2 Compose startup and updated GitHub Actions run are unverified in this environment; Docker is unavailable and local Git push authentication was previously unavailable. Phase 1 acceptance is not a Phase 2 runtime verification.
+- Collector was tested on the execution environment; user's laptop delivery remains to be verified.
+- Native JSON integration, not OTLP. No durable retry queue. Origin labels identify trusted credential type, not cryptographic evidence of the underlying observations.
+- Local-only deployment; public exposure requires TLS, per-collector credentials, rate limits, retention/quotas and access control.
+- No incident workflows, AI triage or evaluation implemented.
 
 ### Handoff
-- Branch: `main`. Use the Phase 1 milestone commit as the clean checkpoint.
-- Next steps: transfer the latest Git checkpoint, authenticate via GitHub CLI browser sign-in, push `main`, check the Actions runs, then validate Docker Compose and browser rendering on a Docker-capable machine. Record the actual results before marking Phase 1 fully accepted.
-- Do not begin Phase 2 until explicitly requested.
+- Branch: `main`; use the Phase 2 milestone commit as the next checkpoint.
+- Transfer/push the checkpoint, add distinct private telemetry tokens to the existing .env, run Docker Compose with the existing volume, check migration exit status and health, run the native collector, and verify CI.
+- Phase 3 must not begin until explicitly requested.

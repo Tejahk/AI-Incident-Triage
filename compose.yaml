@@ -12,8 +12,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
-  api:
+  migrate:
     build: ./backend
+    command: ["python", "-m", "app.migrations"]
     environment:
       DB_HOST: db
       DB_PORT: "5432"
@@ -23,6 +24,19 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  api:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-triage}
+      DB_USER: ${POSTGRES_USER:-triage}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TELEMETRY_REAL_TOKEN: ${TELEMETRY_REAL_TOKEN:-}
+      TELEMETRY_SIMULATED_TOKEN: ${TELEMETRY_SIMULATED_TOKEN:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=6)"]
       interval: 10s

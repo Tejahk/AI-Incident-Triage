@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     db_name: str = "triage"
     db_user: str = "triage"
     db_password: SecretStr = SecretStr("")
+    telemetry_real_token: SecretStr = SecretStr("")
+    telemetry_simulated_token: SecretStr = SecretStr("")
 
 
 @lru_cache

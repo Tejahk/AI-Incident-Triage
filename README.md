@@ -1,6 +1,6 @@
 # AI-Powered Log & Incident Triage Assistant
 
-Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 1 establishes the application foundation only. No telemetry is ingested, no incidents are generated and no AI findings are claimed yet.
+Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 2 adds authenticated telemetry ingestion and a real probe collector to the Phase 1 foundation. No incidents are generated and no AI findings are claimed yet.
 
 ## Run the foundation
 
@@ -79,3 +79,47 @@ GitHub Actions configuration is included for automated backend tests with Postgr
 - [Roadmap](ROADMAP.md)
 - [Current status and handoff](PROJECT_STATUS.md)
 - [Agent rules](AGENTS.md)
+
+## Phase 2: authenticated telemetry
+
+For an existing Compose installation, **keep the existing database volume**. Add two distinct random tokens (at least 32 characters each) to the root `.env`:
+
+- `TELEMETRY_REAL_TOKEN`: trusted real collectors.
+- `TELEMETRY_SIMULATED_TOKEN`: optional, for test/simulated data only.
+
+Blank or short tokens disable their respective origin; equal nonempty tokens fail closed. Never commit these values. Run `docker compose up --build -d` to apply the migration via the one-shot `migrate` service before the API starts. In local development, run `python -m app.migrations` from `backend/` with the database configured before starting uvicorn. Migration failures prevent the Compose API startup; applied SQL files are immutable.
+
+### Real collector
+
+Run from the repository root on the machine being monitored, with Python 3.12 and the same real token securely set in the collector process environment (not on the command line):
+
+```sh
+python -m collector.collect --once
+```
+
+Omit `--once` to collect every 30 seconds. Use `--source my-host --disk-path .` to identify the collector and select a monitored filesystem. `--endpoint` defaults to the loopback ingestion API, and `--probe` defaults to its health endpoint. A remote endpoint must use HTTPS with a trusted certificate; the collector refuses redirects and does not forward ingestion credentials to the probe. It sends an actual HTTP observation log, disk usage percentage, HTTP latency metric and measured request span. This is a small native collector, not an OTLP receiver or a Windows Event Log agent. In-memory retries reuse IDs; durable offline buffering is not implemented.
+
+### Ingestion contract
+
+`POST /api/telemetry/ingest`, `Content-Type: application/json`, authenticated with `Authorization: Bearer <collector token>`. Maximum 100 events / 256 KiB per request. Example synthetic log (send only with the simulated token):
+
+```json
+{
+  "events": [{
+    "event_id": "eeaaaf27-2817-458c-9c72-4fa8f4abb373",
+    "timestamp": "2026-12-19T10:00:00Z",
+    "source": "test-host",
+    "kind": "log",
+    "severity": "warning",
+    "message": "Synthetic fixture"
+  }]
+}
+```
+
+All events require UUID, offset-aware timestamp, source and kind. Optional `attributes` is a flat string map (24 entries, 512 characters per value). Metrics require `name`, `unit`, finite numeric `value`; traces require nonzero hexadecimal `trace_id` (32 chars), `span_id` (16 chars), `operation`, nonnegative `duration_ms` and `status` (`ok` or `error`). Logs require message and severity. UTC timestamps, normalized severity and trace IDs are stored in PostgreSQL.
+
+The server derives `origin` from the credential, not the body. It trusts authorized collectors to report accurately; the label is not independent proof of origin. The response is `{"origin":"simulated","inserted":1,"duplicates":0}` for the example on its first delivery. A normalized replay is a duplicate; a changed payload with the same origin/source/event ID is HTTP 409 and rolls back the batch. Other origins are isolated. Malformed requests return 422, oversize requests 413, missing/invalid credentials 401, and unavailable storage 503.
+
+Local development only; do not ingest secrets or personal data. Public deployment still needs HTTPS, per-collector identity/rotation, rate limits, storage quotas, retention and access control.
+
+Collector tests from root: `python -m unittest collector.test_collect -v`. Backend integration tests exercise migrations and persistence using the same `RUN_DB_INTEGRATION=1` instructions above. Use a dedicated test database.

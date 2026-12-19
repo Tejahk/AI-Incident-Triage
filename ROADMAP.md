@@ -2,8 +2,8 @@
 
 | Phase | Intended scope | Status |
 | --- | --- | --- |
-| 1 | Git foundation, FastAPI, PostgreSQL, React and TypeScript, Compose, health checks, tests, documentation | Implemented; Docker runtime verification outstanding |
-| 2 | Telemetry ingestion contract, migrations, normalization and real collector integration | Not started |
+| 1 | Git foundation, FastAPI, PostgreSQL, React and TypeScript, Compose, health checks, tests, documentation | Accepted |
+| 2 | Telemetry ingestion contract, migrations, normalization and real collector integration | Implemented; Compose/CI acceptance pending |
 | 3 | Incident workflows, search and triage interface | Planned |
 | 4 | Evidence-grounded AI assistance and safe failure behavior | Planned |
 | 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Planned |

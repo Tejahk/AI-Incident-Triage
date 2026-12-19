@@ -1,6 +1,6 @@
 # Architecture
 
-## Phase 1 topology
+## Application topology
 
 ```text
 Browser
@@ -34,8 +34,22 @@ PostgreSQL 17 (named volume in Compose)
 - Frontend requests use the same origin; no unrestricted cross-origin policy is required.
 - Container processes run unprivileged; database and API ports are not published in Compose.
 - The health interface presents current check results and their timestamp. API failure implies unknown database state rather than an invented diagnosis.
-- Phase 1 has no user records, event schemas, models, authentication or AI services. Public deployment requires authentication, TLS, authorization, rate limiting, and further security review before exposing any sensitive workflows.
+- Phase 2 has authenticated collector ingestion, but no user accounts, incident workflows or AI services. Public deployment requires authentication, TLS, authorization, rate limiting, and further security review before exposing any sensitive workflows.
 
 ## Planned, not implemented
 
-Future modules will separate telemetry ingestion, normalization, incident workflows, AI-assisted analysis and evaluation. These boundaries will be reviewed before each milestone. PostgreSQL migrations and data contracts belong to the phase introducing persistent application data.
+Future modules will separate incident workflows, AI-assisted analysis and evaluation. These boundaries will be reviewed before each milestone.
+
+## Phase 2 telemetry pipeline
+
+Collector or authorized test client -> bounded JSON and credential checks -> Pydantic
+discriminated event schemas -> UTC and field normalization -> atomic PostgreSQL insertion.
+The database uniqueness constraint scopes event IDs by origin and source; canonical
+payload fingerprints distinguish retries from conflicts. A conflict rolls back the batch.
+The one-shot Compose migration service applies ordered, checksummed SQL under a
+transactional advisory lock. The API does not create or change schema at request time.
+
+Real and simulated data share a table with separately authenticated, server-assigned
+origin labels. Credential holders are trusted; the label is not an attestation of truth.
+The native collector measures disk utilization and a live HTTP request, generating
+a request log, metrics and a measured span. No sample telemetry is automatically generated.

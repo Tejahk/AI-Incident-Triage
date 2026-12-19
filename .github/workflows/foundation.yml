@@ -40,6 +40,8 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: python -m unittest discover -s tests -v
+      - run: python -m unittest collector.test_collect -v
+        working-directory: .
 
   frontend:
     runs-on: ubuntu-latest

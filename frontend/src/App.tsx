@@ -40,7 +40,7 @@ export default function App() {
         <nav aria-label="Workspace">
           <a className="nav-active" href="#main" aria-current="page"><Activity size={18} aria-hidden="true" />System health</a>
         </nav>
-        <div className="sidebar-footer">Foundation · Phase 1</div>
+        <div className="sidebar-footer">Foundation · Phase 2</div>
       </aside>
       <main id="main" tabIndex={-1}>
         <header className="topbar">Operations <span aria-hidden="true">/</span> System health</header>
@@ -62,7 +62,7 @@ export default function App() {
             </div>
             <div className="panel-footer">{checkedAt ? <>Last checked: <time dateTime={checkedAt.toISOString()}>{checkedAt.toLocaleTimeString()}</time></> : 'Waiting for initial health response'}</div>
           </div>
-          <p className="scope-note">Telemetry ingestion, incident workflows and AI evaluation are not enabled in Phase 1.</p>
+          <p className="scope-note">Authenticated telemetry ingestion is available. Incident workflows and AI evaluation are not enabled.</p>
         </section>
       </main>
     </div>
