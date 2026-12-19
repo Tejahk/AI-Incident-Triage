@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Activity, Database, RefreshCw, Server, ShieldCheck } from 'lucide-react';
+import { Activity, Database, RefreshCw, Server, ShieldCheck, ListChecks, Search } from 'lucide-react';
 import { fetchHealth, initialHealth } from './health';
 import type { Health } from './health';
+import Operations from './Operations';
 
 function Status({ value }: { value: string }) {
   const tone = value === 'Available' || value === 'Connected'
@@ -10,6 +11,7 @@ function Status({ value }: { value: string }) {
 }
 
 export default function App() {
+  const [view, setView] = useState<'health' | 'incidents' | 'telemetry'>('health');
   const [health, setHealth] = useState<Health>(initialHealth);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -38,13 +40,15 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand"><ShieldCheck size={23} aria-hidden="true" /><span>Incident Triage</span></div>
         <nav aria-label="Workspace">
-          <a className="nav-active" href="#main" aria-current="page"><Activity size={18} aria-hidden="true" />System health</a>
+          <button className={view === 'health' ? 'nav-active' : 'nav-item'} aria-current={view === 'health' ? 'page' : undefined} onClick={() => setView('health')}><Activity size={18} aria-hidden="true" />System health</button>
+          <button className={view === 'incidents' ? 'nav-active' : 'nav-item'} aria-current={view === 'incidents' ? 'page' : undefined} onClick={() => setView('incidents')}><ListChecks size={18} aria-hidden="true" />Incidents</button>
+          <button className={view === 'telemetry' ? 'nav-active' : 'nav-item'} aria-current={view === 'telemetry' ? 'page' : undefined} onClick={() => setView('telemetry')}><Search size={18} aria-hidden="true" />Telemetry</button>
         </nav>
-        <div className="sidebar-footer">Foundation · Phase 2</div>
+        <div className="sidebar-footer">Incident operations · Phase 3</div>
       </aside>
       <main id="main" tabIndex={-1}>
-        <header className="topbar">Operations <span aria-hidden="true">/</span> System health</header>
-        <section className="content" aria-labelledby="page-title">
+        <header className="topbar">Operations <span aria-hidden="true">/</span> {view === 'health' ? 'System health' : view === 'incidents' ? 'Incidents' : 'Telemetry'}</header>
+        {view === 'health' ? <section className="content" aria-labelledby="page-title">
           <div className="page-heading">
             <div>
               <h1 id="page-title">System health</h1>
@@ -62,8 +66,8 @@ export default function App() {
             </div>
             <div className="panel-footer">{checkedAt ? <>Last checked: <time dateTime={checkedAt.toISOString()}>{checkedAt.toLocaleTimeString()}</time></> : 'Waiting for initial health response'}</div>
           </div>
-          <p className="scope-note">Authenticated telemetry ingestion is available. Incident workflows and AI evaluation are not enabled.</p>
-        </section>
+          <p className="scope-note">Rule-based incident operations are available.</p>
+        </section> : <Operations view={view} />}
       </main>
     </div>
   );

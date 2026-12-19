@@ -1,6 +1,6 @@
 # AI-Powered Log & Incident Triage Assistant
 
-Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 2 adds authenticated telemetry ingestion and a real probe collector to the Phase 1 foundation. No incidents are generated and no AI findings are claimed yet.
+Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 3 adds deterministic incident detection, cross-service evidence correlation and operator workflows on top of the durable telemetry pipeline. No AI findings are generated.
 
 ## Run the foundation
 
@@ -32,6 +32,7 @@ python -m venv .venv
 source .venv/bin/activate
 # Windows PowerShell instead: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
+python -m app.migrations
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -61,7 +62,7 @@ From `backend/` with the virtual environment active:
 python -m unittest discover -s tests -v
 ```
 
-The integration test is skipped by default. With real PostgreSQL running and credentials configured, set `RUN_DB_INTEGRATION=1` (PowerShell: `$env:RUN_DB_INTEGRATION = "1"`) and run the same test command.
+Database integration tests are skipped by default. With real PostgreSQL running and credentials configured, set `RUN_DB_INTEGRATION=1` (PowerShell: `$env:RUN_DB_INTEGRATION = "1"`) and run the same test command.
 
 From `frontend/`:
 
@@ -165,3 +166,62 @@ See [load test procedure](loadtests/README.md) for authorized progressive k6 pro
 SQL reconciliation. The 500,000-request target remains unverified.
 
 Migration 003 consolidates async admission into an atomic database function; deploy through the usual migration service before starting the updated APIs. No changes to queue/rate or concurrency defaults. See the [bounded HTTP concurrency diagnostic](loadtests/README.md) for measured comparisons and the next laptop retest.
+
+## Phase 3 incident operations
+
+Keep the existing database volume. Add two distinct, randomly generated operator
+tokens of at least 32 characters to the private `.env`: `OPS_REAL_TOKEN` and
+`OPS_SIMULATED_TOKEN`. They must also differ from every collector token.
+Run `docker compose up --build -d --scale api=2 --scale worker=2` to apply migration
+004 and start the independent detector. Visit the web UI, choose **Incidents** or
+**Telemetry**, and enter the operator token for the appropriate origin. Tokens are
+held only in page memory, never stored in browser storage. Sign out to clear the
+session. Without Docker, run `python -m app.incidents.worker` and
+`python -m app.telemetry.worker` in separate backend terminals with the same DB
+settings.
+
+Detection rules use normalized, persisted records:
+
+| Signal | Severity |
+| --- | --- |
+| ERROR / FATAL log | High / critical |
+| Failed trace span | High |
+| Trace duration >= 1000 ms | Medium |
+| disk.used >= 90 percent | High |
+| http.probe.duration >= 1000 ms | Medium |
+
+A valid nonzero trace ID (top-level trace ID, or `attributes.trace_id` on a log or
+metric) links records across sources **within the same authenticated origin**. A
+trace incident is created only by an anomalous signal, then populated with up to
+100 recent matching historical events and each subsequent processed trace event.
+For signals without a trace ID, the grouping key is rule, five-minute observed-time
+bucket, source and service name. Repeated signals update the same incident and can
+escalate severity; resolved status is not automatically reopened. Historical
+evidence beyond the lookback is searchable by trace ID. An independent detector
+drains the transactional outbox for both sync and async ingestion; migration 004
+also queues matching historical records. Detector failures retry five times and
+remain durably dead-lettered. After investigating, replay using
+`docker compose exec detector python -m app.incidents.worker --requeue EVENT_PK`.
+
+All operational APIs require the separate scoped bearer token:
+
+| Endpoint | Purpose and parameters |
+| --- | --- |
+| GET /api/ops/session | Current credential origin |
+| GET /api/ops/summary | Incident counts, last 24h telemetry and detector pending/dead counts |
+| GET /api/ops/telemetry | Filters: kind, source, q (literal payload substring), trace_id |
+| GET /api/ops/incidents | Filters: status, severity |
+| GET /api/ops/incidents/{id} | Incident and evidence counts |
+| GET /api/ops/incidents/{id}/timeline | Evidence payloads and workflow audit |
+| POST /api/ops/incidents/{id}/workflow | assign + assignee; start; resolve + resolution; reopen; set_severity + severity |
+
+List endpoints take `limit` (1-100, default 25) and optional `before` cursor;
+use the returned `next_cursor` for the next page. Workflow starts only after
+assignment, resolves in-progress incidents with mandatory notes, and allows
+explicit reopening. Changes are transactionally audited. Actor identifies the
+operator credential scope, not an individual user; individual authentication/RBAC,
+TLS and public deployment hardening remain outstanding. No client-supplied origin
+is trusted. Operator queries use their own pool (two connections per API replica)
+and a four-request in-flight limit. Budget these and the two detector connections
+alongside existing API/worker pools. Detector backlog and search cost should be
+monitored; Phase 2 burst throughput has not been remeasured with the detector enabled.

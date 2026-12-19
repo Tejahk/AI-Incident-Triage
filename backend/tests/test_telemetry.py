@@ -104,6 +104,7 @@ class StorageTests(ClientMixin, unittest.TestCase):
 
     def clean(self):
         with connect(settings()) as conn:
+            conn.execute("DELETE FROM detection_jobs WHERE event_pk IN (SELECT id FROM telemetry_events WHERE source=%s)",(self.source,))
             conn.execute("DELETE FROM telemetry_events WHERE source = %s", (self.source,))
             conn.execute("DELETE FROM telemetry_identities WHERE source = %s", (self.source,))
 
@@ -120,4 +121,4 @@ class StorageTests(ClientMixin, unittest.TestCase):
             rows = conn.execute("SELECT origin, kind FROM telemetry_events WHERE source = %s", (self.source,)).fetchall()
             self.assertEqual(len(rows), 6)
             self.assertEqual({row[0] for row in rows}, {"real", "simulated"})
-            self.assertEqual(conn.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 3)
+            self.assertEqual(conn.execute("SELECT count(*) FROM schema_migrations").fetchone()[0], 4)

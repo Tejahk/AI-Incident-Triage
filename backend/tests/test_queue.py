@@ -73,6 +73,7 @@ class QueueTests(unittest.TestCase):
         # Tests use a dedicated DB. Retire only jobs belonging to this test.
         with connect(self.cfg) as conn:
             jobs = conn.execute("SELECT DISTINCT job_id FROM telemetry_identities WHERE source=%s AND job_id IS NOT NULL", (self.source,)).fetchall()
+            conn.execute("DELETE FROM detection_jobs WHERE event_pk IN (SELECT id FROM telemetry_events WHERE source=%s)",(self.source,))
             conn.execute("DELETE FROM telemetry_events WHERE source=%s", (self.source,))
             conn.execute("DELETE FROM telemetry_identities WHERE source=%s", (self.source,))
             for (job,) in jobs:

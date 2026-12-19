@@ -5,9 +5,9 @@
 | 1 | Git foundation, FastAPI, PostgreSQL, React and TypeScript, Compose, health checks, tests, documentation | Accepted |
 | 2 | Telemetry ingestion contract, migrations, normalization and real collector integration | Accepted |
 | 2 extension | Durable async ingestion queue, backpressure, workers, pooling, scaling and load-test profiles | Implemented; large-scale validation pending |
-| 3 | Incident workflows, search and triage interface | Planned |
+| 3 | Rule detection, correlation, incident workflows, evidence timelines, authenticated search and operations dashboard | Implemented and locally tested; Docker/CI and visual acceptance pending |
 | 4 | Evidence-grounded AI assistance and safe failure behavior | Planned |
 | 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Planned |
 | 6 | Deployment, end-to-end verification and portfolio documentation | Planned |
 
-Phase 3 requires explicit approval. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.
+Phase 4 requires explicit approval. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.

@@ -34,11 +34,11 @@ PostgreSQL 17 (named volume in Compose)
 - Frontend requests use the same origin; no unrestricted cross-origin policy is required.
 - Container processes run unprivileged; database and API ports are not published in Compose.
 - The health interface presents current check results and their timestamp. API failure implies unknown database state rather than an invented diagnosis.
-- Phase 2 has authenticated collector ingestion, but no user accounts, incident workflows or AI services. Public deployment requires authentication, TLS, authorization, rate limiting, and further security review before exposing any sensitive workflows.
+- Phase 3 adds origin-scoped operator credentials and workflows, without individual user accounts or AI services. Public deployment requires individual authentication, TLS, authorization, rate limiting, and further security review before exposing sensitive workflows.
 
 ## Planned, not implemented
 
-Future modules will separate incident workflows, AI-assisted analysis and evaluation. These boundaries will be reviewed before each milestone.
+Future modules will separate AI-assisted analysis and evaluation. These boundaries will be reviewed before each milestone.
 
 ## Phase 2 telemetry pipeline
 
@@ -79,3 +79,34 @@ The rate counter also uses an atomic single-statement transaction to release its
 lock without an extra round trip. Connections are restored to transactional mode
 before returning to the bounded pool. Request authentication, body limits,
 per-process in-flight caps and rate-before-body behavior are unchanged.
+
+## Phase 3 incident pipeline
+
+Both ingestion paths materialize telemetry in PostgreSQL. Migration 004 adds
+candidate detection via an AFTER INSERT trigger: eligible event IDs enter a durable
+outbox in the same transaction as telemetry persistence. Deduplicated events do
+not create duplicate jobs. The detector runs independently of the API and batch
+ingestion workers, coordinating one correlation transaction at a time using an
+advisory lock. The transaction links evidence, updates the incident and acknowledges
+the detection job atomically; failures roll back correlation to a savepoint, then
+retry or retain the dead job without discarding telemetry. This introduces
+additional indexes and a candidate outbox write to the persistence path; Phase 3
+capacity is not inferred from Phase 2 results. Large historical backfills and
+detector throughput require capacity validation.
+
+Incident uniqueness is scoped by origin and deterministic correlation key.
+Trace correlation uses normalized trace IDs, and non-trace signals group by rule,
+source/service and observed-time bucket. Evidence links use origin-constrained
+foreign keys to stored telemetry. Workflow updates lock the incident row and
+append audit entries in the same transaction. Timeline pagination is reverse
+recording order; each evidence record retains its observation timestamp.
+
+`app/api/operations.py` authenticates a separate operator token and bounds
+concurrent requests and workflow payloads. `app/incidents/operations.py` uses
+parameterized queries, origin filters, keyset pagination and a separate bounded
+connection pool; queries inherit statement/lock timeouts. Telemetry payloads
+are treated as untrusted data and rendered as text. The React operations
+dashboard displays only scoped real database results and has explicit real versus
+simulated labels, loading, error and empty states. The health interface remains
+available. No individual user identity, AI diagnosis, or production deployment is
+claimed.

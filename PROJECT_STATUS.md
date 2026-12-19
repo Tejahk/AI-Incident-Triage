@@ -158,3 +158,42 @@ to capacity; the final database-function change superseded that pipeline.
   Consider bounded 24/8 only after confirming total DB connection/headroom budget;
   24/12 did not demonstrate further improvement. No 500k benchmark attempted.
 - No change to Phase 3 status.
+
+## Phase 2 extension: final laptop retest (reported)
+
+Checkpoint `71a28ac053c9406d270182bf3475e798cebcd76e`. User-reported medium
+profile: 9,708 accepted out of 9,985 HTTP requests (97.23%), 482.22 requests/s,
+HTTP p95 180.28 ms, 277 `inflight_limit` rejections and 16 dropped iterations.
+Acceptance threshold >99% and zero-drop threshold both unmet; p95 is below the
+default 500 ms threshold. Unexpected-response threshold not independently
+verified. The reported HTTP and dropped counts total 10,001 iterations; no
+attempt to silently adjust the counts. SQL reconciliation (accepted/reserved/
+materialized, outstanding and dead jobs) was not provided for this retest:
+accepted-event persistence and zero-loss/dead-job claims remain unverified.
+No post-Phase-3 load benchmark has been run.
+
+## Phase 3: rule-based incident operations
+
+**Status:** Implemented, locally verified, pending Docker/CI and visual acceptance.
+- Migration 004 adds origin-scoped incidents, evidence/audit timelines, indexed
+  telemetry search and durable transactional detection outbox (including existing
+  candidate events). Independent bounded detector uses deterministic rules,
+  trace correlation across services, five-minute non-trace grouping, durable
+  retries and retained dead detection jobs.
+- Separate origin-scoped operator credentials, bounded operations pool and
+  request limits; authenticated keyset-paginated telemetry, incident and timeline
+  APIs, severity/status/assignment/resolution/reopen workflow and atomic audit.
+- React operations dashboard uses actual API/database records; distinct real and
+  simulated sessions, evidence details, filters, and workflow controls. Existing
+  system health and ingestion contracts retained.
+- Verification: 31/31 backend tests with real isolated PostgreSQL 17.12 (including
+  migrations, sync/async detection, correlation, idempotency, scope isolation,
+  pagination, transitions and retained failure); 2/2 collector tests; 6/6 frontend
+  tests; TypeScript and production build passed. Total 39/39.
+- Docker is unavailable in this environment; browser visual acceptance and GitHub
+  Actions remain pending. Phase 3 index/outbox overhead, detector throughput and
+  backlog limits have not been benchmarked. Operator credentials are scoped shared
+  tokens, not individual audited user identities. Public deployment is not approved.
+- Next: apply migration 004 on laptop, verify detector and operator credentials,
+  desktop/mobile dashboard, CI and SQL reconciliation; rerun bounded authorized
+  load profiles with detector enabled. Phase 4 not started.

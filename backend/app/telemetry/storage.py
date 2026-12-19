@@ -32,9 +32,9 @@ _lock = Lock()
 
 
 @contextmanager
-def pooled(settings: Settings):
+def pooled(settings: Settings, namespace="ingestion"):
     kwargs = connection_kwargs(settings)
-    key = pool_key(settings)
+    key = pool_key(settings, namespace)
     with _lock:
         if key not in _pools:
             _pools[key] = ConnectionPool(kwargs=kwargs, min_size=0, max_size=settings.db_pool_size,
@@ -44,8 +44,8 @@ def pooled(settings: Settings):
         yield conn
 
 
-def pool_key(settings):
-    return (*connection_kwargs(settings).values(), settings.db_pool_size, settings.ingest_concurrency)
+def pool_key(settings, namespace="ingestion"):
+    return (namespace, *connection_kwargs(settings).values(), settings.db_pool_size, settings.ingest_concurrency)
 
 
 def pool_stats(settings):

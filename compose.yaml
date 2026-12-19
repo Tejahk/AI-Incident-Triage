@@ -44,6 +44,8 @@ services:
       <<: *ingestion_env
       TELEMETRY_REAL_TOKEN: ${TELEMETRY_REAL_TOKEN:-}
       TELEMETRY_SIMULATED_TOKEN: ${TELEMETRY_SIMULATED_TOKEN:-}
+      OPS_REAL_TOKEN: ${OPS_REAL_TOKEN:-}
+      OPS_SIMULATED_TOKEN: ${OPS_SIMULATED_TOKEN:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -55,6 +57,15 @@ services:
   worker:
     build: ./backend
     command: ["python", "-m", "app.telemetry.worker"]
+    environment: *ingestion_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
+  detector:
+    build: ./backend
+    command: ["python", "-m", "app.incidents.worker"]
     environment: *ingestion_env
     depends_on:
       migrate:

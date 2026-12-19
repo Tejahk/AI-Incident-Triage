@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     queue_max_events: int = Field(default=20000, ge=1)
     queue_max_bytes: int = Field(default=67108864, ge=1024)
     worker_max_attempts: int = Field(default=5, ge=1, le=20)
+    ops_real_token: SecretStr = SecretStr("")
+    ops_simulated_token: SecretStr = SecretStr("")
     telemetry_real_token: SecretStr = SecretStr("")
     telemetry_simulated_token: SecretStr = SecretStr("")
 
