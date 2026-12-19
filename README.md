@@ -142,8 +142,8 @@ completion latency, oldest pending age and global outstanding job/event/byte cap
 Metrics are for queued ingestion; completed events count processed job events, including ones
 already materialized by a synchronous retry. No fabricated or extrapolated throughput figures.
 
-The queue is PostgreSQL-backed: workers lock one batch with SKIP LOCKED, write all events
-and mark completion in one transaction. If a process dies, PostgreSQL rolls back and releases
+The queue is PostgreSQL-backed: workers lock up to eight jobs with SKIP LOCKED, bulk-write by origin
+and mark completion in one transaction. Failed groups are rolled back and isolated by job. If a process dies, PostgreSQL rolls back and releases
 the batch. Failed batches retry with bounded backoff, then remain durably dead-lettered.
 A dead job retains its payload **and capacity reservation** until successful replay. Inspect status
 and investigate failures, then use `docker compose exec worker python -m app.telemetry.worker --requeue JOB_UUID`.

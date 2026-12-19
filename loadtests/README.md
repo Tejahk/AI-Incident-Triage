@@ -49,3 +49,32 @@ materialized events. Record environment, replica counts, connection budgets, pro
 summary, reconciliation, CPU/memory/disk and worker backlog. Never delete unresolved jobs.
 The local smoke script is a separate bounded Python test, not a substitute for k6.
 Generated JSON summaries should be retained separately from source; avoid storing credentials.
+
+## Diagnose overload before raising limits
+
+For each k6 run, compare `ingest_reject_*` counters with total `ingest_overload`.
+Application responses carry the bounded `X-Ingest-Rejection` header for rate, local
+in-flight, pool wait/timeout, queue capacity and DB failures. Responses without a
+recognized reason are counted as `upstream_or_unclassified` (for example, an overloaded
+proxy or Uvicorn); do not guess a reason from status code alone. The monitor endpoint
+adds per-API-process, per-authenticated-origin rejection counters since startup and
+local pool stats. A load-balanced monitor sample is not a cluster-wide total; use
+k6 response counters for the cross-replica breakdown. Pool counters include monitor
+requests and other origins; they reset on process restart. `requests_queued` denotes
+acquisitions that waited, not necessarily timeouts. `requests_wait_ms` is cumulative.
+
+Use the disposable test DB for a database-only profile (not an HTTP benchmark).
+From backend with the configured virtual environment, environment variables set to
+the dedicated loopback PostgreSQL and no running producers/workers:
+
+```sh
+CONFIRM_AUTHORIZED=YES INGEST_RATE_PER_SECOND=500 PYTHONPATH=. python ../loadtests/db_profile.py
+```
+
+In PowerShell set those variables via `$env:CONFIRM_AUTHORIZED="YES"`,
+`$env:INGEST_RATE_PER_SECOND="500"`, and `$env:PYTHONPATH="."` before running the Python
+script. It submits 400 simulated single-event jobs with 16 producer threads, then drains
+with two worker threads. Sampled lock observations come from pg_stat_activity every
+approximately 10 ms; repeated sightings of a waiter are not distinct lock incidents.
+Use the same resource budget/configuration for comparisons. Never extrapolate
+the separately measured worker drain rate to sustained end-to-end HTTP capacity.

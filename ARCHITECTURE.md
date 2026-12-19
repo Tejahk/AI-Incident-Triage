@@ -68,3 +68,5 @@ concurrency limits and bounded pools restrict each process. Pool size multiplied
 and worker replicas plus health/migration/admin connections must fit the DB budget.
 The single database and shared counter rows can bottleneck high-rate bursts; no claim
 of 500,000 requests being supported until measured on adequate authorized infrastructure.
+
+The worker claims up to eight jobs per transaction and bulk-materializes by origin; a failed group rolls back to a savepoint before per-job isolation. Admission checks deferred identity references before taking the hot capacity lock. Rejection headers and process-local origin counters distinguish overload paths; client-side k6 counters aggregate across API replicas.

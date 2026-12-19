@@ -39,6 +39,12 @@ def enqueue(settings, origin, batch):
         fresh, jobs = reserve(conn, origin, rows, job_id)
         if fresh:
             byte_count = len(json.dumps(fresh, ensure_ascii=True).encode())
+            # Do all job/FK work before locking the hot shared capacity row.
+            conn.execute("""
+                INSERT INTO ingestion_jobs (id, origin, payload, event_count, byte_count)
+                VALUES (%s,%s,%s,%s,%s)
+            """, (job_id, origin, Jsonb(fresh), len(fresh), byte_count))
+            conn.execute("SET CONSTRAINTS telemetry_identities_job_id_fkey IMMEDIATE")
             admitted = conn.execute("""
                 UPDATE ingestion_capacity SET jobs=jobs+1, events=events+%s, bytes=bytes+%s
                 WHERE singleton AND jobs+1<=%s AND events+%s<=%s AND bytes+%s<=%s
@@ -47,46 +53,74 @@ def enqueue(settings, origin, batch):
                   settings.queue_max_events, byte_count, settings.queue_max_bytes)).fetchone()
             if not admitted:
                 raise QueueFull
-            conn.execute("""
-                INSERT INTO ingestion_jobs (id, origin, payload, event_count, byte_count)
-                VALUES (%s,%s,%s,%s,%s)
-            """, (job_id, origin, Jsonb(fresh), len(fresh), byte_count))
     return {"origin": origin, "queued": len(fresh), "duplicates": len(batch.events)-len(fresh),
             "job_ids": jobs}
 
 
-def process_one(settings):
+WORKER_BATCH_JOBS = 8
+
+
+def mark_failed(conn, job, settings):
+    job_id, _, _, attempts, _, _ = job
+    attempts += 1
+    dead = attempts >= settings.worker_max_attempts
+    conn.execute("""
+        UPDATE ingestion_jobs SET attempts=%s, state=%s, last_error='materialization_failed',
+          available_at=now()+(%s * interval '1 second'),
+          finished_at=CASE WHEN %s THEN now() ELSE NULL END WHERE id=%s
+    """, (attempts, "dead" if dead else "pending", min(60, 2**attempts), dead, job_id))
+
+
+def process_batch(settings, limit=WORKER_BATCH_JOBS):
+    """Claim at most eight jobs, bulk-write by origin, isolate failures by job.
+
+    Every completed job and its events/capacity update commit together.
+    The outer transaction retains all locks until commit or rollback.
+    """
+    if not 1 <= limit <= WORKER_BATCH_JOBS:
+        raise ValueError("Invalid worker batch size")
     with pooled(settings) as conn:
-        job = conn.execute("""
+        jobs = conn.execute("""
             SELECT id, origin, payload, attempts, event_count, byte_count
             FROM ingestion_jobs WHERE state='pending' AND available_at<=now()
-            ORDER BY available_at, accepted_at, id FOR UPDATE SKIP LOCKED LIMIT 1
-        """).fetchone()
-        if job is None:
-            return False
-        job_id, origin, rows, attempts, count, size = job
-        try:
-            # Savepoint: a failed materialization cannot partially commit events.
-            with conn.transaction():
-                persist(conn, origin, rows)
-        except Exception:
-            attempts += 1
-            dead = attempts >= settings.worker_max_attempts
-            conn.execute("""
-                UPDATE ingestion_jobs SET attempts=%s, state=%s, last_error='materialization_failed',
-                  available_at=now()+(%s * interval '1 second'),
-                  finished_at=CASE WHEN %s THEN now() ELSE NULL END WHERE id=%s
-            """, (attempts, "dead" if dead else "pending", min(60, 2**attempts), dead, job_id))
-            # Dead jobs retain payload and capacity until successfully replayed.
-        else:
+            ORDER BY available_at, accepted_at, id FOR UPDATE SKIP LOCKED LIMIT %s
+        """, (limit,)).fetchall()
+        if not jobs:
+            return 0
+        completed = []
+        # Origins never mix at persistence boundaries.
+        for origin in sorted({job[1] for job in jobs}):
+            group = [job for job in jobs if job[1] == origin]
+            try:
+                with conn.transaction():
+                    persist(conn, origin, [row for job in group for row in job[2]])
+                completed.extend(group)
+            except Exception:
+                # Roll back the entire failed group before isolating poison jobs.
+                if len(group) == 1:
+                    mark_failed(conn, group[0], settings)
+                    continue
+                for job in group:
+                    try:
+                        with conn.transaction():
+                            persist(conn, origin, job[2])
+                    except Exception:
+                        mark_failed(conn, job, settings)
+                    else:
+                        completed.append(job)
+        if completed:
             conn.execute("""
                 UPDATE ingestion_jobs SET state='completed', attempts=attempts+1,
-                    payload=NULL, finished_at=now(), last_error=NULL WHERE id=%s
-            """, (job_id,))
+                    payload=NULL, finished_at=now(), last_error=NULL WHERE id=ANY(%s)
+            """, ([job[0] for job in completed],))
             conn.execute("""
-                UPDATE ingestion_capacity SET jobs=jobs-1, events=events-%s, bytes=bytes-%s WHERE singleton
-            """, (count, size))
-    return True
+                UPDATE ingestion_capacity SET jobs=jobs-%s, events=events-%s, bytes=bytes-%s WHERE singleton
+            """, (len(completed), sum(job[4] for job in completed), sum(job[5] for job in completed)))
+    return len(jobs)
+
+
+def process_one(settings):
+    return bool(process_batch(settings, limit=1))
 
 
 def requeue(settings, job_id):

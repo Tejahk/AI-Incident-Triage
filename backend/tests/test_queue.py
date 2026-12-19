@@ -5,14 +5,15 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
-from psycopg_pool import PoolTimeout
+import psycopg
+from psycopg_pool import PoolTimeout, TooManyRequests
 
 from app.core.config import get_settings
 from app.main import create_app
 from app.migrations.__main__ import migrate
 from app.telemetry.models import Batch
-from app.telemetry.queue import QueueFull, RateLimited, enqueue, job_status, monitor, process_one, rate_limit, requeue
-from app.telemetry.storage import EventConflict, connect, store_batch
+from app.telemetry.queue import QueueFull, RateLimited, enqueue, job_status, monitor, process_one, process_batch, rate_limit, requeue
+from app.telemetry.storage import EventConflict, connect, store_batch, persist, pooled, pool_stats
 from test_telemetry import REAL, SIM, event, settings
 
 URL = "/api/telemetry/ingest/async"
@@ -25,15 +26,38 @@ class OverloadTests(unittest.TestCase):
         client = TestClient(app)
         self.addCleanup(client.close)
         headers = {"Authorization": f"Bearer {REAL}"}
-        for exc, status in [(RateLimited(), 429), (PoolTimeout(), 503)]:
+        cases = [
+            (RateLimited(), 429, "rate_limit"),
+            (PoolTimeout(), 503, "pool_timeout"),
+            (TooManyRequests(), 503, "pool_wait_limit"),
+            (psycopg.errors.LockNotAvailable(), 503, "db_lock_timeout"),
+            (psycopg.errors.DeadlockDetected(), 503, "db_deadlock"),
+            (psycopg.errors.QueryCanceled(), 503, "db_statement_timeout"),
+            (psycopg.OperationalError(), 503, "db_unavailable"),
+            (psycopg.ProgrammingError(), 503, "db_error"),
+            (UnicodeError(), 503, "storage_encoding"),
+            (TimeoutError(), 408, "body_timeout"),
+        ]
+        for exc, status, reason in cases:
             with patch("app.api.telemetry.rate_limit", side_effect=exc):
                 res = client.post(URL, json={"events": [event()]}, headers=headers)
                 self.assertEqual(res.status_code, status)
-                self.assertEqual(res.headers["retry-after"], "1")
+                self.assertEqual(res.headers["X-Ingest-Rejection"], reason)
+                if status != 408:
+                    self.assertEqual(res.headers["retry-after"], "1")
         with patch("app.api.telemetry.rate_limit"), patch("app.api.telemetry.enqueue", side_effect=QueueFull):
-            self.assertEqual(client.post(URL, json={"events": [event()]}, headers=headers).status_code, 503)
+            res = client.post(URL, json={"events": [event()]}, headers=headers)
+            self.assertEqual(res.status_code, 503)
+            self.assertEqual(res.headers["X-Ingest-Rejection"], "queue_capacity")
         app.state.ingest_inflight = settings().ingest_concurrency
-        self.assertEqual(client.post(URL, json={"events": [event()]}, headers=headers).status_code, 503)
+        res = client.post(URL, json={"events": [event()]}, headers=headers)
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.headers["X-Ingest-Rejection"], "inflight_limit")
+        with patch("app.api.telemetry.monitor", return_value={"origin":"real"}), patch("app.api.telemetry.pool_stats", return_value={"requests_queued":2}):
+            result = client.get("/api/telemetry/monitor", headers=headers).json()["api_process"]
+        self.assertEqual(set(result["origin_rejections_since_start"].values()), {1})
+        self.assertEqual(result["pool"]["requests_queued"], 2)
+        self.assertTrue(all(v == 0 for v in app.state.ingest_rejections.snapshot("simulated").values()))
 
 
 @unittest.skipUnless(os.getenv("RUN_DB_INTEGRATION") == "1", "requires real PostgreSQL")
@@ -134,3 +158,58 @@ class QueueTests(unittest.TestCase):
         self.assertGreater(rejected, 0)
         with connect(cfg) as conn:
             conn.execute("DELETE FROM ingestion_rate WHERE origin='simulated'")
+
+
+    def test_bounded_bulk_worker_isolates_poison_and_retains_capacity(self):
+        cfg = self.cfg.model_copy(update={"worker_max_attempts": 1})
+        ids = []
+        for i in range(10):
+            batch = self.batch(message="poison" if i == 0 else "valid")
+            origin = "simulated" if i % 2 else "real"
+            ids.append((origin, UUID(enqueue(cfg, origin, batch)["job_ids"][0])))
+
+        def fail_one(conn, origin, rows):
+            if any(row["payload"]["message"] == "poison" for row in rows):
+                raise RuntimeError("fixture")
+            return persist(conn, origin, rows)
+
+        with patch("app.telemetry.queue.persist", side_effect=fail_one):
+            self.assertEqual(process_batch(cfg), 8)
+            self.assertEqual(process_batch(cfg), 2)
+        states = [job_status(cfg, origin, job)["state"] for origin, job in ids]
+        self.assertEqual(states, ["dead"] + ["completed"] * 9)
+        self.assertEqual(monitor(cfg,"real")["global_outstanding"]["events"], 1)
+        with connect(cfg) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM telemetry_events WHERE source=%s", (self.source,)).fetchone()[0], 9)
+        self.assertTrue(requeue(cfg, ids[0][1]))
+        self.assertEqual(process_batch(cfg), 1)
+        self.assertEqual(monitor(cfg,"real")["global_outstanding"]["events"], 0)
+
+    def test_bulk_rollback_does_not_release_accepted_jobs(self):
+        enqueue(self.cfg, "real", self.batch())
+        enqueue(self.cfg, "simulated", self.batch())
+        # A transaction abort after persistence rolls back both writes and receipts.
+        with patch("app.telemetry.queue.pooled") as mocked:
+            from contextlib import contextmanager
+            @contextmanager
+            def aborting(settings):
+                with pooled(settings) as conn:
+                    yield conn
+                    raise RuntimeError("abort before commit")
+            mocked.side_effect = aborting
+            with self.assertRaises(RuntimeError):
+                process_batch(self.cfg)
+        with connect(self.cfg) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM telemetry_events WHERE source=%s", (self.source,)).fetchone()[0], 0)
+        self.assertEqual(monitor(self.cfg,"real")["global_outstanding"]["jobs"], 2)
+        self.assertEqual(process_batch(self.cfg), 2)
+
+    def test_real_pool_saturation_is_bounded(self):
+        cfg = self.cfg.model_copy(update={"db_pool_size": 1})
+        with pooled(cfg):
+            with self.assertRaises(PoolTimeout):
+                with pooled(cfg):
+                    self.fail("Second connection must not bypass the pool limit")
+        stats = pool_stats(cfg)
+        self.assertEqual(stats["pool_max"], 1)
+        self.assertGreaterEqual(stats["requests_queued"], 1)

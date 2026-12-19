@@ -6,7 +6,7 @@ from threading import Event
 from uuid import UUID
 
 from app.core.config import get_settings
-from app.telemetry.queue import process_one, requeue
+from app.telemetry.queue import process_batch, requeue
 from app.telemetry.storage import close_pools
 
 
@@ -23,7 +23,7 @@ def main():
     try:
         while not stopped.is_set():
             try:
-                if not process_one(settings):
+                if not process_batch(settings):
                     stopped.wait(.2)
             except Exception:
                 logging.warning("Queue transaction failed; retrying")

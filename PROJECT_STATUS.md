@@ -37,3 +37,63 @@
 - Queue durability depends on PostgreSQL durable storage/backup; dead jobs retain capacity until replay. Retention, quotas, per-collector identity, TLS/public access hardening and client-side durable spool remain future work.
 - Local project commit is clean; transfer checkpoint and keep the existing database volume. Configure tokens and limits, run scaled Compose, confirm migration and worker health, then run small load smoke and SQL reconciliation.
 - Phase 3 remains unstarted.
+
+## Phase 2 extension: Laptop benchmarks and contention tuning (2026-12-19)
+
+Resumed from `a54ac880fd1f3aa96c0f36cd63812a5fd0848ae6`. No Phase 3 work.
+
+### Actual laptop k6 results (user-reported, pre-tuning)
+| Profile | Requests | Accepted and persisted | Overload rejected | HTTP p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Smoke | 101 | 101 | 0 | Not reported |
+| Small | 1000 | 1000 | 0 | Not reported |
+| Medium, 500 requests/s target | 10001 | 4107 | 5894 | 239.64 ms |
+
+Medium SQL reconciliation: 4107 reserved, 4107 materialized, 0 pending, 0 dead,
+0 inconsistent. Zero observed accepted-event loss; 41.07% acceptance. The 5894
+overload rejections are not accepted events. The medium profile did not pass the
+>99% acceptance threshold. Historical response reason breakdown was not captured;
+there is insufficient evidence to assign these rejections to rate, pool, queue or server
+limits individually. No benchmark capacity extrapolation.
+
+### Controlled investigation (local PostgreSQL 17.12, not laptop or HTTP/k6)
+400 simulated one-event jobs, 16 producer threads, then two worker threads drain;
+pool max 8, rate limit 500/s; sampled pg_stat_activity locks about every 10 ms.
+All 400 materialized in each run. Raw measured JSON is in loadtests/results.
+
+| Metric | Original a54ac88 | Optimized comparison | Guarded repeat |
+| --- | ---: | ---: | ---: |
+| Admission jobs/s | 303.7 | 295.6 | 272.8 |
+| Worker-only drain jobs/s | 630.0 | 2376.0 | 2013.9 |
+| Capacity-row lock observations during admission | 326 | 61 | 69 |
+| Rate-row lock observations during admission | 14 | 54 | 48 |
+| Pool acquisitions queued / total | 800/1202 | 800/852 | 799/853 |
+| Cumulative pool wait (ms) | 10845 | 11064 | 11706 |
+
+Lock observations are repeated samples, not unique lock incidents or precise durations.
+The capacity-row hotspot was verified, but admission throughput did not improve; pool
+waiting remains substantial and the shared rate row remains contended. Worker-only
+drain improved, not a demonstrated end-to-end throughput improvement. No limits raised.
+
+### Changes and regression verification
+- Admission writes job and validates deferred identity constraints before locking capacity;
+  skips redundant lookup for all-new identity reservations. Queue-full rollback remains atomic.
+- Workers claim up to eight jobs, bulk-persist by origin, release capacity once per successful
+  group of jobs. Failed groups roll back before isolating individual jobs; dead letters remain
+  durable and replayable. Outer transaction rollback leaves accepted jobs intact.
+- Fixed-cardinality rejection headers and per-process origin counters; monitor adds bounded
+  pool stats and in-flight count. k6 records per-reason counters, including unclassified
+  upstream rejections; no secrets or raw database errors exposed. Counters reset at restart.
+- 25/25 backend against real PostgreSQL, 2/2 collector, 4/4 frontend (31/31 total).
+  Real bounded pool saturation, batch rollback, mixed-origin poison isolation, capacity and replay
+  covered; actual PostgreSQL-backed API test accepted two jobs and classified third as queue
+  capacity rejection, then materialized both. Production build and k6 script syntax passed.
+
+### Remaining blockers / handoff
+- Docker/k6 runtime unavailable here; repeat the laptop medium profile with updated
+  reason counters, monitor and SQL reconciliation; use smaller profiles first and stop
+  on failure. Inspect per-replica pool wait, in-flight counts, queue depth and DB locks.
+- Tune the rate/admission design based on observed rejection breakdown, not on assumed
+  laptop overload causes. No capacity or concurrency limits increased; no 500,000-request
+  run or capacity claim. GitHub Actions for this checkpoint pending push.
+- Phase 3 remains unstarted.

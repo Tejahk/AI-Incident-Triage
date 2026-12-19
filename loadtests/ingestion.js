@@ -31,6 +31,10 @@ const queued = new Counter('ingest_new_events');
 const duplicates = new Counter('ingest_duplicate_events');
 const rejected = new Counter('ingest_overload');
 const unexpected = new Counter('ingest_unexpected');
+const reasons = ['rate_limit', 'inflight_limit', 'pool_timeout', 'pool_wait_limit',
+  'queue_capacity', 'db_lock_timeout', 'db_deadlock', 'db_statement_timeout',
+  'db_unavailable', 'db_error', 'storage_encoding', 'upstream_or_unclassified'];
+const reasonCounters = Object.fromEntries(reasons.map(r => [r, new Counter('ingest_reject_' + r)]));
 const acceptRate = new Rate('ingest_acceptance');
 const params = { headers: { Authorization: 'Bearer ' + __ENV.TELEMETRY_SIMULATED_TOKEN,
   'Content-Type': 'application/json' }, redirects: 0, timeout: '10s' };
@@ -50,6 +54,7 @@ export function setup() {
   if (res.status !== 200 || res.json().origin !== 'simulated') throw new Error('Simulated credential required; preflight failed');
   console.log(JSON.stringify({profile, target_requests: p.rate*p.seconds, source:'load-'+__ENV.RUN_ID,
     before:res.json()}));
+  for (const name of reasons) reasonCounters[name].add(0);
   return { timestamp: new Date().toISOString() };
 }
 export default function(data) {
@@ -66,7 +71,11 @@ export default function(data) {
       if (valid) { accepted.add(1); queued.add(r.queued); duplicates.add(r.duplicates); }
     } catch (_) { /* invalid receipt is unexpected */ }
   }
-  if (res.status===429 || res.status===503) rejected.add(1);
+  if (res.status===429 || res.status===503) {
+    rejected.add(1);
+    const reason = res.headers['X-Ingest-Rejection'];
+    reasonCounters[reasons.includes(reason) ? reason : 'upstream_or_unclassified'].add(1);
+  }
   else if (!valid) unexpected.add(1);
   unexpected.add(0); rejected.add(0); accepted.add(0); queued.add(0); duplicates.add(0);
   acceptRate.add(valid);

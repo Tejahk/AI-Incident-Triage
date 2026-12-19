@@ -34,7 +34,7 @@ _lock = Lock()
 @contextmanager
 def pooled(settings: Settings):
     kwargs = connection_kwargs(settings)
-    key = (*kwargs.values(), settings.db_pool_size, settings.ingest_concurrency)
+    key = pool_key(settings)
     with _lock:
         if key not in _pools:
             _pools[key] = ConnectionPool(kwargs=kwargs, min_size=0, max_size=settings.db_pool_size,
@@ -42,6 +42,17 @@ def pooled(settings: Settings):
         pool = _pools[key]
     with pool.connection(timeout=1) as conn:
         yield conn
+
+
+def pool_key(settings):
+    return (*connection_kwargs(settings).values(), settings.db_pool_size, settings.ingest_concurrency)
+
+
+def pool_stats(settings):
+    # No connection acquisition and no credential-bearing pool keys in the response.
+    with _lock:
+        pool = _pools.get(pool_key(settings))
+        return pool.get_stats() if pool else {}
 
 
 def close_pools():
@@ -79,6 +90,8 @@ def reserve(conn, origin, rows, job_id=None):
         ON CONFLICT DO NOTHING RETURNING source, event_id
     """, (origin, job_id, Jsonb(rows))).fetchall()
     fresh = {(source, str(event_id)) for source, event_id in inserted}
+    if len(fresh) == len(rows):
+        return rows, [str(job_id)] if job_id else []
     existing = conn.execute("""
         SELECT i.source, i.event_id, i.fingerprint, i.job_id
         FROM telemetry_identities i
