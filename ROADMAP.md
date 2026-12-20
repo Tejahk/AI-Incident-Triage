@@ -7,7 +7,7 @@
 | 2 extension | Durable async ingestion queue, backpressure, workers, pooling, scaling and load-test profiles | Implemented; bounded hosted smoke/small/medium passed; large-scale validation pending |
 | 3 | Rule detection, correlation, incident workflows, evidence timelines, authenticated search and operations dashboard | Manual acceptance recorded; hosted INFO-log benchmark passed; detector-candidate performance pending |
 | 4 | Evidence-grounded AI assistance, safe failure behavior and human review | Accepted for verified scope; genuine simulated Gemini, CI and bounded hosted benchmarks passed; see PROJECT_STATUS.md for limitations |
-| 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Implemented and locally verified; genuine Gemini corpus evaluation and human grading pending |
+| 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Accepted for verified scope; Foundation checks passed; operator-reported constrained Gemini evaluation and non-independent AI-assisted grading recorded; see PROJECT_STATUS.md for limitations |
 | 6 | Deployment, end-to-end verification and portfolio documentation | Planned |
 
-Phase 5 was explicitly approved; Phase 6 requires explicit approval. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.
+Phase 5 is accepted for the documented scope; Phase 6 requires explicit approval and has not started. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.

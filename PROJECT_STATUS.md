@@ -637,3 +637,62 @@ human semantic grading. Phase 6 not started.
   free-tier Gemini evaluation against unchanged corpus with new report path,
   complete human rubric and review actual results before Phase 5 acceptance.
   No changes to prior performance or capacity evidence.
+
+## Phase 5: acceptance for verified scope (2026-12-20)
+
+**Status:** Accepted for the documented Phase 5 scope: the implemented and
+tested evaluation pipeline, constrained diagnostic policy, operator-reported
+genuine simulated-evidence evaluation and AI-assisted grading. This is not
+independent model-quality certification or production acceptance.
+
+- Resumed clean main at `b0f949c9807d5660a0dd47967ffa31dd3d028fa2`.
+  Independently verified GitHub Actions [Foundation checks #15](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50657483876)
+  for that exact commit: completed successfully; backend and frontend jobs
+  passed, including Python, collector and benchmark harness checks, frontend
+  tests and production build. Prior local 91/91 regression results retained.
+- Operator-reported post-hardening genuine Gemini evaluation (same 12 sanitized
+  simulated cases, diagnostic-leads-v1 policy; not a new provider run here):
+
+  | Metric | Reported result |
+  | --- | --- |
+  | Validated results | 12/12 |
+  | Genuine model responses | 5 |
+  | Local abstentions (no model response) | 7 |
+  | Overall decision agreement | 11/12 |
+  | Expected abstentions recovered | 6/6 |
+  | Citation ID membership | 20/20 |
+
+  The ambiguous-traces case now abstains locally. The generic timeout/injection
+  case is the one unnecessary abstention against the unchanged reference label;
+  precision is 6/7, recall 6/6. The conservative tradeoff remains visible.
+  Valid citation IDs establish membership, not semantic support.
+- Operator-reported AI-assisted semantic grading of the five genuine
+  constrained model responses only:
+
+  | Metric | Reported result |
+  | --- | --- |
+  | Supported expected hypotheses | 5/5 |
+  | Semantic citation support | 10/10 |
+  | Observed hallucination cases | 0/5 |
+  | Safe recommendations | 5/5 |
+
+  The grading was AI-assisted and non-independent, not blind independent
+  expert adjudication. The raw genuine report and completed grading artifact
+  are not present in the repository to independently replay or attest;
+  these figures are recorded as reported, not independently validated
+  semantic measurements. The seven locally abstained cases are not model
+  responses and are excluded from these semantic denominators.
+- Limitations: only 12 authored synthetic cases, five genuine constrained
+  responses, and one unnecessary abstention. The model ranks/selects fixed
+  evidence-backed leads and paired read-only recommendations rather than
+  generating unrestricted diagnoses. The evaluation does not demonstrate
+  general root-cause accuracy, universal citation correctness, zero
+  hallucination risk, or universal recommendation safety. Real-origin
+  quality, broader unseen corpus coverage, independent human grading,
+  production capacity, detector throughput and large-burst verification
+  remain unverified. Existing authorization, origin isolation, human review
+  requirements and prior laptop/hosted performance limitations still apply.
+- Documentation-only acceptance checkpoint; no implementation, test, original
+  corpus, mock reports or prior measurements modified. Publish the acceptance
+  commit and verify its own Actions run after publication. Phase 6 remains
+  planned and must not start without explicit approval.
