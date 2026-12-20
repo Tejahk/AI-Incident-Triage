@@ -31,8 +31,11 @@ def evaluate(profile, summary, console, sql, k6_exit):
         return int(value) if integral else value
 
     iterations = metric("iterations", "count", integral=True)
-    # k6 omits this built-in when no drops occur. Exact iteration count
-    # independently confirms zero missing scheduled iterations.
+    sent = metric("ingest_sent", "count", integral=True)
+    http_requests = metric("http_reqs{operation:ingest}", "count", integral=True)
+    boundary_skips = metric("ingest_scheduler_boundary_skips", "count", integral=True)
+    # The scheduler may invoke one no-op at the duration boundary, but the
+    # actual number of ingestion HTTP requests must be exactly the budget.
     dropped = metric("dropped_iterations", "count", absent_zero=True, integral=True)
     accepted = metric("ingest_acknowledged", "count", integral=True)
     queued = metric("ingest_new_events", "count", integral=True)
@@ -40,7 +43,8 @@ def evaluate(profile, summary, console, sql, k6_exit):
     rejected = metric("ingest_overload", "count", integral=True)
     unexpected = metric("ingest_unexpected", "count", integral=True)
     rate = metric("ingest_acceptance", "rate")
-    throughput = metric("iterations", "rate")
+    throughput = metric("ingest_sent", "rate")
+    scheduler_throughput = metric("iterations", "rate")
     accepted_throughput = metric("ingest_acknowledged", "rate")
     p95 = metric("http_req_duration{operation:ingest}", "p(95)")
     acknowledgments = ACK_PATTERN.findall(console)
@@ -70,18 +74,22 @@ def evaluate(profile, summary, console, sql, k6_exit):
             errors.append(reason)
 
     require(k6_exit == 0, "k6 did not exit successfully")
-    require(iterations == scheduled and dropped == 0, "scheduled iterations incomplete or dropped")
+    count_verified = (sent == http_requests == scheduled and boundary_skips in (0, 1)
+                      and iterations == scheduled + boundary_skips)
+    require(count_verified, "scheduled request budget or scheduler accounting mismatch")
+    require(dropped == 0, "dropped iterations")
     require(rate is not None and .99 < rate <= 1, "acceptance threshold not met")
     require(p95 is not None and p95 < P95_LIMIT_MS, "p95 threshold not met")
     require(unexpected == 0, "unexpected responses")
     require(duplicates == 0 and accepted == queued, "duplicate or mismatched admissions")
     require(None not in (accepted, rejected, unexpected) and
-            accepted + rejected + unexpected == iterations, "response counts do not reconcile")
-    require(accepted is not None and iterations is not None and iterations > 0 and
-            accepted / iterations > .99 and rate is not None and
-            math.isclose(rate, accepted / iterations, rel_tol=1e-6), "acceptance counts do not reconcile")
+            accepted + rejected + unexpected == sent, "response counts do not reconcile")
+    require(accepted is not None and sent is not None and sent > 0 and
+            accepted / sent > .99 and rate is not None and
+            math.isclose(rate, accepted / sent, rel_tol=1e-6), "acceptance counts do not reconcile")
     require(throughput is not None and throughput > 0 and accepted_throughput is not None
-            and accepted_throughput > 0, "throughput unavailable")
+            and accepted_throughput > 0 and scheduler_throughput is not None
+            and scheduler_throughput > 0, "throughput unavailable")
     require(len(acknowledgments) == len(ack_set) == accepted, "acknowledged ID audit incomplete or duplicate")
     require(reserved_ids is not None and materialized_ids is not None and
             not missing and not unreserved and not extra and reserved == materialized,
@@ -90,10 +98,13 @@ def evaluate(profile, summary, console, sql, k6_exit):
                      and materialized_ids is not None)
     return {
         "profile": profile, "scheduled": scheduled, "iterations": iterations,
-        "dropped_iterations": dropped if iterations == scheduled or "dropped_iterations" in metrics else None,
+        "sent": sent, "ingestion_http_requests": http_requests,
+        "scheduler_boundary_skips": boundary_skips,
+        "dropped_iterations": dropped if count_verified or "dropped_iterations" in metrics else None,
         "acknowledged": accepted, "new_events": queued, "duplicate_events": duplicates,
         "overload": rejected, "unexpected": unexpected, "acceptance": rate,
         "requests_per_second": throughput, "accepted_per_second": accepted_throughput,
+        "scheduler_iterations_per_second": scheduler_throughput,
         "p95_ms": p95, "reserved": len(reserved) if reserved_ids is not None else None,
         "materialized": len(materialized) if materialized_ids is not None else None,
         "accepted_event_loss": len(missing) if loss_verified else None,

@@ -128,17 +128,29 @@ for 500/s); per-API inflight limit 16, pool size 8 and existing queue bounds are
 unchanged. These are fixed diagnostic settings, not new deployment defaults.
 
 The workflow runs smoke (100), small (1,000), then medium (10,000) sequentially.
-It never runs large or burst500k. Each stage must exit successfully, execute
-exactly the scheduled iterations with zero drops, acknowledge over 99%, have
-zero unexpected responses and ingestion p95 below 500 ms. After each stage,
+It never runs large or burst500k. Each stage must exit successfully, submit
+exactly the scheduled number of ingestion HTTP requests with zero drops,
+acknowledge over 99%, have zero unexpected responses and ingestion p95 below 500 ms. After each stage,
 wait up to 90 seconds for jobs to drain, then reconcile a single SQL snapshot.
 The console audit records only the acknowledged simulated event IDs; the
 acknowledged, reserved and materialized ID sets must match exactly, with no
 duplicates, outstanding capacity, pending/dead/inconsistent jobs, real events
 or AI jobs. Missing measurement data fails closed. Any failed or incomplete
-gate skips all later profiles. Throughput reports k6 iteration and acknowledged
-event rates (including run overhead), not a sustained-capacity guarantee.
+gate skips all later profiles. Throughput reports actual k6 submission and
+acknowledged event rates; raw scheduler iteration rate is reported separately.
+These include run overhead and do not establish sustained capacity.
 The ID audit adds some instrumentation overhead.
+
+The k6 v1.0.0 constant-arrival executor can select a final arrival timer at the
+duration boundary (observed on run 50638492049). In CI only, iterations at or
+beyond the nominal count return before submitting any request. The separate
+`ingest_scheduler_boundary_skips` counter records those no-ops; at most one is
+permitted. The gate requires `ingest_sent` and tagged
+`http_reqs{operation:ingest}` to equal the configured count, with raw completed
+iterations equal to sent plus skips. No drop, response or SQL threshold is
+relaxed. Throughput and acceptance use actual submissions, not no-op iterations.
+Two or more boundary skips, missing counters or any extra actual submission
+fail the gate. The old artifact remains a failed run.
 
 Open the workflow's **Artifacts** and download `simulated-ingestion-<run>-<attempt>`.
 The archive is retained for seven days. It includes run configuration/stage
@@ -146,9 +158,9 @@ status, per-profile canonical k6 summary, simulated acknowledgment/monitor log,
 SQL reconciliation and gate report, including completed evidence on failed
 stages. It contains no API keys or database credentials. JSON fields that cannot
 be verified remain null or explicitly unavailable; an omitted k6 drop metric
-is interpreted as zero only when the complete scheduled iteration count confirms
-it. The disposable project and volume are removed after reports are written,
-even on failure. A forcibly cancelled hosted job may not finish uploading.
+is interpreted as zero only when the exact request and scheduler accounting
+confirms it. The disposable project and volume are removed after reports are
+written, even on failure. A forcibly cancelled hosted job may not finish uploading.
 
 These are runner-specific measurements with INFO logs, not a laptop retest,
 incident-candidate stress test, long-duration test or a 500,000-request capacity
@@ -159,6 +171,7 @@ Offline gate/sequence tests (no network or Docker):
 
 ```sh
 python -m unittest discover -s loadtests -p 'test_*.py' -v
+node --experimental-vm-modules --test loadtests/test_ci_ingestion.mjs
 ```
 
 The SQL fixture test is opt-in and intentionally creates a dead job in a newly

@@ -13,6 +13,9 @@ class GateTests(unittest.TestCase):
                     "materialized_ids": self.ids.copy()}
         self.summary = {"metrics": {
             "iterations": {"values": {"count": 100, "rate": 10}},
+            "ingest_sent": {"values": {"count": 100, "rate": 10}},
+            "http_reqs{operation:ingest}": {"values": {"count": 100, "rate": 10}},
+            "ingest_scheduler_boundary_skips": {"values": {"count": 0}},
             "ingest_acknowledged": {"values": {"count": 100, "rate": 10}},
             "ingest_new_events": {"values": {"count": 100}},
             "ingest_duplicate_events": {"values": {"count": 0}},
@@ -31,6 +34,56 @@ class GateTests(unittest.TestCase):
         self.assertTrue(report["passed"], report)
         self.assertEqual(report["accepted_event_loss"], 0)
         self.assertEqual(report["dropped_iterations"], 0)
+
+    def test_one_noop_boundary_iteration_passes_without_extra_request(self):
+        metrics = self.summary["metrics"]
+        metrics["iterations"]["values"].update(count=101, rate=10.1)
+        metrics["ingest_scheduler_boundary_skips"]["values"]["count"] = 1
+        result = self.gate()
+        self.assertTrue(result["passed"], result)
+        self.assertEqual((result["iterations"], result["sent"], result["scheduler_boundary_skips"]),
+                         (101, 100, 1))
+        self.assertEqual(result["requests_per_second"], 10)
+        self.assertEqual(result["scheduler_iterations_per_second"], 10.1)
+        self.assertEqual(result["dropped_iterations"], 0)
+
+    def test_extra_actual_request_fails_even_if_all_acknowledged(self):
+        metrics = self.summary["metrics"]
+        extra = str(UUID(int=101))
+        for key in ("iterations", "ingest_sent", "http_reqs{operation:ingest}",
+                    "ingest_acknowledged", "ingest_new_events"):
+            metrics[key]["values"]["count"] = 101
+        self.sql["reserved_ids"].append(extra)
+        self.sql["materialized_ids"].append(extra)
+        self.console += "\nBENCH_ACK_ID=" + extra
+        result = self.gate()
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["accepted_event_loss"], 0)
+        self.assertIn("scheduled request budget or scheduler accounting mismatch", result["errors"])
+
+    def test_boundary_mismatch_excess_skip_or_dropped_fails(self):
+        original = copy.deepcopy(self.summary)
+        for iterations, skips, sent, http_count, drops in (
+            (101, 0, 100, 100, 0), (102, 2, 100, 100, 0),
+            (100, 1, 99, 99, 0), (101, 1, 100, 99, 0),
+            (101, 1, 100, 100, 1),
+        ):
+            with self.subTest(iterations=iterations, skips=skips, drops=drops):
+                self.summary = copy.deepcopy(original)
+                for name, value in (("iterations", iterations), ("ingest_scheduler_boundary_skips", skips),
+                                    ("ingest_sent", sent), ("http_reqs{operation:ingest}", http_count),
+                                    ("dropped_iterations", drops)):
+                    self.summary["metrics"].setdefault(name, {"values": {}})["values"]["count"] = value
+                self.assertFalse(self.gate()["passed"])
+
+    def test_missing_new_accounting_metrics_fail_closed(self):
+        for key in ("ingest_scheduler_boundary_skips", "ingest_sent", "http_reqs{operation:ingest}"):
+            with self.subTest(key=key):
+                original = self.summary["metrics"].pop(key)
+                result = self.gate()
+                self.assertFalse(result["passed"])
+                self.assertIsNone(result["dropped_iterations"])
+                self.summary["metrics"][key] = original
 
     def test_loss_detected_even_when_counts_match(self):
         self.sql["materialized_ids"][-1] = str(UUID(int=999))

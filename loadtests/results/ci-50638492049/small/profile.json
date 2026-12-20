@@ -1,0 +1,10 @@
+{
+  "source": "load-ci-small-882b6e97a6d9538b",
+  "scheduled": 1000,
+  "PROFILE": "small",
+  "RUN_ID": "ci-small-882b6e97a6d9538b",
+  "TARGET": "http://127.0.0.1:8080",
+  "CONFIRM_AUTHORIZED": "YES",
+  "P95_MS": "500",
+  "CI_ACK_IDS": "1"
+}

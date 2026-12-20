@@ -1,0 +1,19 @@
+{
+  "commit": "698a67cd41688876c3ed4ca8922aa00531e6352f",
+  "runner": "ubuntu-latest",
+  "k6_image": "grafana/k6:1.0.0",
+  "origin": "simulated",
+  "ai": "disabled",
+  "api_replicas": 2,
+  "worker_replicas": 2,
+  "ingest_rate_limit": 600,
+  "pool_size": 8,
+  "inflight_per_api": 16,
+  "cpu_count": 4,
+  "stages": {
+    "smoke": "passed",
+    "small": "failed",
+    "medium": "not_run"
+  },
+  "cleanup_exit": 0
+}

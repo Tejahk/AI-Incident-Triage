@@ -426,3 +426,52 @@ concurrent model inference, k6, or laptop/production performance.
   limitations; hosted INFO-log measurements are separate and cannot certify
   laptop, detector throughput, sustained or 500,000-request capacity.
   Phase 5 remains locked pending explicit approval.
+
+### Phase 4 hosted benchmark acceptance and scheduling correction (2026-12-20)
+
+- Resumed clean main at `698a67cd41688876c3ed4ca8922aa00531e6352f`.
+  Foundation checks #11 (run 50638348379) independently verified successful.
+  Independently inspected GitHub Actions performance run 50638492049,
+  job 156253039314 and artifact 17371416115. Original ZIP digest matched
+  GitHub. Run failed only at small's exact iteration count; artifact upload
+  and cleanup succeeded, medium correctly did not run.
+- Original measured hosted results (four logical CPUs, simulated INFO logs,
+  AI disabled): smoke 100/100 accepted and persisted, 9.9762 requests/s,
+  p95 4.8816 ms, passed; small 1001/1001 accepted and persisted against
+  nominal 1000, 99.9659 requests/s, p95 4.1515 ms, failed count gate.
+  Both zero dropped iterations, overload, unexpected responses, lost accepted
+  events, dead/pending jobs and outstanding capacity. Independently matched
+  each console acknowledgment ID to reservation/materialization sets and
+  the deterministic per-iteration IDs, including small index 1000.
+  Original measurements and failed gate preserved in
+  `loadtests/results/ci-50638492049/`.
+- Investigation: k6 v1.0.0
+  [constant-arrival executor](https://github.com/grafana/k6/blob/v1.0.0/lib/executor/constant_arrival_rate.go#L327-L365)
+  selects between its arrival timer and regular-duration context. The final
+  timer can be selected at the boundary before the duration cancellation.
+  The extra iteration was a genuine HTTP request, not a lost event or
+  arithmetic error. CI now stops HTTP submission at the zero-based request
+  budget, records boundary no-ops, requires exact custom sent and tagged
+  HTTP-request counts, and checks raw iterations = sent + at most one no-op.
+  Drops must remain zero; unchanged acceptance, p95, duplicate, overload
+  accounting, exact ID, SQL, safety and progressive gates apply. No change
+  to ordinary non-CI load profiles or production code.
+- Verified locally with official k6 v1.0.0, isolated fresh PostgreSQL 17.12,
+  one FastAPI and one ingestion worker plus detector, disabled AI, loopback
+  only. Smoke: 101 raw iterations, 100/100 actual sent/accepted/persisted,
+  9.9828 requests/s, p95 4.3954 ms. Small: 1001 raw iterations, 1000/1000,
+  99.9139 requests/s, p95 3.6647 ms. Both one accounted boundary no-op,
+  zero dropped iterations, overload, unexpected responses, loss/dead/pending
+  jobs and outstanding capacity; both passed all gates. Original local
+  measured reports preserved under `loadtests/results/ci-boundary-local-2026-12-20/`.
+  No medium test attempted here.
+- Regression: 14/14 Python tests passed with the disposable PostgreSQL SQL
+  fixture; 5/5 JavaScript tests against k6 module doubles passed, including
+  cap, multiple boundary no-ops, actual overrun, incomplete accounting and
+  existing isolation checks. Routine Foundation CI includes both suites
+  (SQL fixture remains opt-in).
+- Next: publish correction, verify Actions, manually dispatch the current
+  main workflow within free allowance; progress to medium only if smoke and
+  small pass. Docker unavailable locally, so hosted workflow performance
+  after correction remains pending. Historic laptop reconciliation and
+  larger-capacity claims remain unresolved. Phase 5 not started.
