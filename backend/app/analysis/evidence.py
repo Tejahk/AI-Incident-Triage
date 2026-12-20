@@ -1,6 +1,7 @@
 """Data minimization: no free-form telemetry, identifiers or operator notes leave storage."""
-import json
 import re
+
+from app.analysis.diagnostics import diagnostic_options
 
 # Only server-controlled labels can be sent. Raw log text is never included.
 SIGNALS = {
@@ -39,21 +40,5 @@ def snapshot(rows):
 
 
 def sufficient(evidence):
-    """Require distinct observations and at least one meaningful anomaly.
-
-    Repeated identical records do not by themselves establish a cause.
-    """
-    def signature(row):
-        features = {k: v for k, v in row.items() if k != "event_id"}
-        if "signals" in features:
-            features["signals"] = sorted(set(features["signals"]))
-        return json.dumps(features, sort_keys=True, separators=(",", ":"))
-    distinct = {signature(row) for row in evidence}
-    anomaly = any(
-        (r["kind"] == "log" and r["severity"] in ("ERROR", "FATAL") and r["signals"])
-        or (r["kind"] == "trace" and (r["status"] == "error" or r["duration_ms"] >= 1000))
-        or (r.get("name") == "disk.used" and r["value"] >= 90)
-        or (r.get("name") == "http.probe.duration" and r["value"] >= 1000)
-        for r in evidence
-    )
-    return len(distinct) >= 2 and anomaly
+    """Require at least one corroborated diagnostic lead, not merely anomalies."""
+    return bool(diagnostic_options(evidence))

@@ -249,9 +249,9 @@ Open the incident register using an operator token, select an incident, open
 **Incident analysis**, and request analysis. Mock mode makes no external calls,
 does not measure provider tokens, and is visibly labeled. For a demonstration
 with useful evidence, use the simulated collector credential and an incident with
-at least two distinct diagnostic records, such as a trace error and correlated
-timeout log. A single error log can legitimately trigger Phase 3 detection but
-must abstain from Phase 4 root-cause analysis. Review the original evidence and
+a family-specific diagnostic record and a separate anomalous observation, such as
+a database timeout log and an error trace. Multiple generic timeout/error traces
+or a single error log can trigger incident detection but require analysis abstention. Review the original evidence and
 submit explicit accept or reject notes; review neither resolves the incident nor
 runs any action. Earlier analyses remain in paginated history.
 
@@ -316,10 +316,17 @@ allowlisted signal labels, trace status/duration, and supported metric values
 leave storage. Raw log messages, service/source names, trace IDs, arbitrary
 attributes, operations and notes are omitted. Redaction is intentionally lossy;
 that can reduce analysis quality. Avoid collecting secrets or personal data in
-the first place. The model must rank hypotheses, state uncertainty, cite only
-supplied evidence IDs, and recommend human-reviewed actions, or abstain. Local
-schema, citation, size and sensitive-output checks reject malformed responses.
-Citation membership does not prove semantic support or causality. No output is
+the first place. A conservative local diagnostic gate requires a recognized
+problem family and corroborating anomalous context. Generic traces, slow probes,
+and generic timeout signals alone cannot establish a root-cause lead. The
+snapshot contains no timestamps or dependency topology. Mock and model outputs
+are now restricted to server-generated broad diagnostic leads, high uncertainty,
+specific paired citations and read-only diagnostic recommendations; models may
+rank/select up to three of these or abstain. Unsupported prose, diagnoses,
+causal chains, chronology or changed citations fail closed. Errors are retained
+as failures, not relabeled as successful abstentions. This deliberately limits
+diagnostic coverage; neither indicator matching nor citation membership proves
+semantic support or causality. Human review remains mandatory; no output is
 executed, and no AI accuracy or production security guarantee is asserted.
 
 | Operator endpoint | Purpose |

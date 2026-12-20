@@ -10,8 +10,9 @@ pressure, upstream degradation, authentication failures, injection/redaction,
 ambiguous traces, a single anomaly, duplicate observations, healthy data,
 unsupported telemetry and no usable evidence. These authored reference labels
 describe what the minimized evidence supports, not independently proven
-causality or production incidents. The ambiguous-trace case intentionally
-requires abstention even though the local minimum-evidence rule is met.
+causality or production incidents. The ambiguous-trace case requires
+abstention; it met the original minimum-evidence rule but is now blocked
+locally by the diagnostic-lead policy. Original labels remain unchanged.
 
 The runner uses the production snapshot, provider and strict output validator,
 plus an evaluation-only allowlist check. Only pseudonyms, fixed signals,
@@ -91,7 +92,10 @@ circumvent quota. This is a light serial evaluation, not a load benchmark.
 A nonzero exit can mean an incomplete/failed run; inspect the written JSON
 where present. Generated reports and review files belong in the ignored
 `evaluation-reports/` directory. Never publish raw private data or credentials.
-The checked-in baseline is sanitized and mock-only. No genuine corpus run
+The checked-in baselines are sanitized and mock-only. A genuine pre-hardening
+run was reported by the operator (12/12 validated, 7 model responses, 11/12
+decision agreement, 32/32 citation IDs); raw model report and completed human
+rubric are not present in this workspace. No post-hardening genuine corpus run
 has been performed in the current environment.
 
 ## Human rubric (semantic evaluation)
@@ -161,3 +165,31 @@ conservative and may reject even negative/quoted references; it is not a
 complete semantic safety filter. Strict schema/citations, sensitive-data checks,
 timeouts, origin isolation and human review remain mandatory. Gemini schema
 cache returns a fresh decoded dict, not shared mutable state.
+
+
+### Diagnostic sufficiency and output constraints
+
+New reports record policy `diagnostic-leads-v1` (report version 1.1); historical
+version 1.0 reports retain their original corpus labels, metrics and grading
+compatibility. The model receives bounded evidence-derived options, not
+expected outcomes. A family-specific indicator and separate anomalous context
+are required; generic timeouts, traces or latency alone are insufficient.
+Repeated same-kind observations from one service are insufficient. Cross-service
+context never establishes a dependency or timeline. Strict inference validation
+allows only selected/ranked broad leads, high uncertainty, and their paired
+read-only diagnostic steps and citations, or a fixed abstention. Unsupported
+model output remains an explicit failed inference. The model cannot add
+arbitrary prose to new findings. These constraints do not establish semantic
+accuracy, and high uncertainty and human review still apply.
+
+The [post-hardening deterministic run](results/phase5-diagnostic-hardening/mock.json)
+validated 12/12 outcomes: five mock findings, seven local abstentions, 11/12
+reference decision agreement, 20/20 citation IDs, zero external calls.
+Expected abstention recall improved from 5/6 to 6/6. Precision is 6/7;
+the previously expected analyzed generic timeout/injection case now abstains
+because it has no family-specific indicator. Historical local-rule labels
+yield 10/12 agreement; they were not relabeled to inflate scores. Eleven
+additional ambiguous fixtures exercise the shared production gate. This is
+a deterministic policy tradeoff, not a measured improvement in genuine model
+accuracy. Re-run genuine Gemini on the same corpus with a fresh output path
+and complete human grading under the new policy before accepting quality.

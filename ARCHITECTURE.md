@@ -134,9 +134,17 @@ worker and database. No raw user-controlled instructions are sent:
 log content becomes fixed recognized signal labels, other arbitrary strings are
 omitted, and a fixed system instruction treats evidence as untrusted. The
 provider has no tools and no access to operator credentials or recovery actions.
-Only a validated output is returned; uncertain causal hypotheses require human
-review. Output checking cannot prove factual grounding; Phase 5 evaluation
-remains separate.
+Only a validated output is returned; human review remains mandatory. Phase 5
+hardening adds `diagnostics.py`: family-specific indicators require another
+anomalous observation; repeated same-kind measurements/logs in one service and
+generic failure symptoms alone do not establish a lead. For explicit database
+or upstream indicators, cross-service failure context can inform investigation
+but cannot establish a dependency or causal link. The new output policy
+requires exact server-generated broad hypotheses, high uncertainty and paired
+read-only recommendations with their evidence IDs. The provider ranks/selects
+or abstains, never adds free-form causal or chronological claims. This reduces
+coverage; fixed labels cannot prove causality or semantic grounding. Historical
+reports and incident analyses retain their original outputs.
 
 The UI distinguishes mock, validated model output, and no validated inference.
 The inference worker persists actual provider-reported usage when present, the

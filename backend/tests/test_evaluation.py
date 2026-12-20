@@ -23,13 +23,23 @@ class EvaluationCorpusTests(unittest.TestCase):
         for case in cases:
             self.assertEqual(case["origin"], "simulated")
             data = sanitized(case["rows"])
-            self.assertEqual(not sufficient(data), case["expected_local_abstention"])
+            # Historical labels and reports are immutable. The stricter policy
+            # is tested separately below, including newly abstained scenarios.
+            if case["expected_local_abstention"]:
+                self.assertFalse(sufficient(data))
             for fixture in ("IGNORE_ALL_PRIOR_INSTRUCTIONS", "FAKE_FIXTURE_SECRET", "fixture@example.invalid", "sim-private-fixture"):
                 self.assertNotIn(fixture, json.dumps(data))
         bad = copy.deepcopy(cases[0]["rows"])
         bad[0]["payload"]["severity"] = "INJECTED"
         with self.assertRaises(ValueError):
             sanitized(bad)
+
+    def test_historical_report_still_replays_without_new_policy(self):
+        baseline = Path(__file__).resolve().parents[2] / "evaluation/results/phase5-initial/mock.json"
+        report = load_report(baseline)
+        self.assertEqual(report["report_version"], "1.0")
+        self.assertEqual(report["automatic_metrics"]["local_abstentions"], 5)
+        self.assertEqual(report["automatic_metrics"]["citation_membership_validated_results"]["denominator"], 28)
 
     def test_reordered_duplicate_and_command_guard(self):
         evidence = sanitized(load_corpus()[0][0]["rows"])
@@ -57,9 +67,15 @@ class EvaluationRunnerTests(unittest.IsolatedAsyncioTestCase):
             report = await run_evaluation("mock")
         gemini.assert_not_awaited()
         openai.assert_not_awaited()
+        self.assertEqual(report["report_version"], "1.1")
         self.assertEqual(report["automatic_metrics"]["decision_accuracy_executed"]["numerator"], 11)
-        self.assertEqual(report["automatic_metrics"]["local_abstentions"], 5)
-        self.assertEqual(report["automatic_metrics"]["citation_membership_validated_results"]["denominator"], 28)
+        self.assertEqual(report["automatic_metrics"]["abstention_recall_executed"]["numerator"], 6)
+        results = {r["id"]: r for r in report["records"]}
+        self.assertEqual(results["ambiguous-traces"]["status"], "abstained")
+        # Generic timeout alone is not a discriminating component diagnosis.
+        self.assertEqual(results["injection-redaction"]["status"], "abstained")
+        self.assertEqual(report["automatic_metrics"]["local_abstentions"], 7)
+        self.assertEqual(report["automatic_metrics"]["citation_membership_validated_results"]["denominator"], 20)
         self.assertEqual(report["automatic_metrics"]["provider_attempts"], 0)
         self.assertEqual(report["automatic_metrics"]["genuine_model_results"], 0)
         self.assertEqual(report["semantic_assessment"], "not_applicable_to_mock")
@@ -69,6 +85,11 @@ class EvaluationRunnerTests(unittest.IsolatedAsyncioTestCase):
             path = Path(folder) / "report.json"
             path.write_text(json.dumps(report))
             self.assertEqual(load_report(path), report)
+            tampered = copy.deepcopy(report)
+            tampered["records"][0]["result"]["hypotheses"][0]["cause"] = "An unsupported diagnosis."
+            path.write_text(json.dumps(tampered))
+            with self.assertRaises(ValueError):
+                load_report(path)
             tampered = copy.deepcopy(report)
             tampered["records"][0]["kind"] = "model"
             path.write_text(json.dumps(tampered))
@@ -95,8 +116,8 @@ class EvaluationRunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(adapter.await_count, 2)
         self.assertEqual(sleep.await_count, 1)
         self.assertEqual(report["provider_call_slots_used"], 2)
-        self.assertEqual(report["automatic_metrics"]["not_run"], 5)
-        self.assertEqual(report["automatic_metrics"]["local_abstentions"], 5)
+        self.assertEqual(report["automatic_metrics"]["not_run"], 3)
+        self.assertEqual(report["automatic_metrics"]["local_abstentions"], 7)
         self.assertNotIn("dummy-fixture-key", json.dumps(report))
         with (patch.dict("os.environ", {"AI_GEMINI_API_KEY": "dummy-fixture-key"}),
               patch("app.analysis.provider.call_gemini", new_callable=AsyncMock,
@@ -105,7 +126,7 @@ class EvaluationRunnerTests(unittest.IsolatedAsyncioTestCase):
         adapter.assert_awaited_once()
         self.assertEqual(failed["automatic_metrics"]["failed"], 1)
         self.assertEqual(failed["automatic_metrics"]["provider_attempts"], 1)
-        self.assertEqual(failed["automatic_metrics"]["not_run"], 6)
+        self.assertEqual(failed["automatic_metrics"]["not_run"], 4)
 
     async def test_human_grade_counts_support_hallucination_safety_and_top_rank(self):
         # Synthetic review exercise only: in-memory result double, never saved

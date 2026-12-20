@@ -4,6 +4,8 @@ import asyncio
 import json
 from pathlib import Path
 
+from app.analysis.diagnostics import POLICY_VERSION
+from app.analysis.schema import validate_grounded
 from app.evaluation.corpus import load_corpus, sanitized
 from app.evaluation.runner import MAX_CALLS, MODELS, run_evaluation
 from app.evaluation.review import grade, template
@@ -20,7 +22,10 @@ def write_new(path, value):
 def load_report(path):
     report = json.loads(path.read_text(encoding="utf-8"))
     cases, checksum = load_corpus()
-    if report["corpus_sha256"] != checksum or report["origin"] != "simulated" or report["report_version"] != "1.0":
+    version = report["report_version"]
+    if (report["corpus_sha256"] != checksum or report["origin"] != "simulated" or
+            version not in ("1.0", "1.1") or
+            (version == "1.1" and report.get("analysis_policy") != POLICY_VERSION)):
         raise ValueError("Report provenance or corpus mismatch")
     if report["mode"] not in ("mock", "gemini") or len(report["records"]) != len(cases):
         raise ValueError("Incomplete report")
@@ -42,6 +47,8 @@ def load_report(path):
                 (status == "not_run" and slot) or
                 (result is not None and kind == "none" and (status != "abstained" or slot))):
             raise ValueError("Inconsistent inference outcome")
+        if version == "1.1" and kind in ("model", "mock"):
+            validate_grounded(json.dumps(result), record["evidence"])
     slots = sum(r["provider_call_slot_used"] for r in report["records"])
     budget = report["provider_call_budget"]
     if (type(budget) is not int or not 0 <= slots <= budget <= MAX_CALLS or

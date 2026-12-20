@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.analysis.diagnostics import ABSTENTION, UNCERTAINTY, diagnostic_options
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
 EvidenceId = Annotated[int, Field(ge=1)]
 Ids = Annotated[list[EvidenceId], Field(min_length=1, max_length=20)]
@@ -89,3 +91,36 @@ def validate(raw, evidence):
 
 def abstain(reason):
     return Analysis(decision="abstained", uncertainty=reason, hypotheses=[], recommendations=[]).model_dump(mode="json")
+
+
+def validate_grounded(raw, evidence):
+    """Enforce new inference policy without changing historical report validation.
+
+    Unrestricted prose cannot be reliably checked for causal hallucinations.
+    A model may rank/select only the server-generated diagnostic leads and
+    their paired diagnostic recommendations, or abstain without findings.
+    """
+    result = validate(raw, evidence)
+    if result["decision"] == "abstained":
+        if result["uncertainty"] != ABSTENTION:
+            raise ValueError("Unsupported abstention narrative")
+        return result
+    if result["uncertainty"] != UNCERTAINTY:
+        raise ValueError("Unsupported uncertainty narrative")
+    options = diagnostic_options(evidence)
+
+    def canonical(item):
+        return {**item, "evidence_ids": sorted(item["evidence_ids"])}
+
+    selected = []
+    for hypothesis in result["hypotheses"]:
+        match = next((i for i, option in enumerate(options)
+                      if canonical(hypothesis) == option["hypothesis"]), None)
+        if match is None or match in selected:
+            raise ValueError("Unsupported or duplicate diagnostic lead")
+        selected.append(match)
+    expected = [options[i]["recommendation"] for i in selected]
+    actual = [canonical(rec) for rec in result["recommendations"]]
+    if len(actual) != len(expected) or any(rec not in actual for rec in expected):
+        raise ValueError("Unsupported or missing paired recommendation")
+    return result

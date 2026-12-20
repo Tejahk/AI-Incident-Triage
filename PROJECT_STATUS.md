@@ -585,3 +585,55 @@ Phase 5 quality acceptance is not claimed.
   cases, complete human review and inspect actual metrics before quality
   acceptance. Prior laptop reconciliation and production/burst/detector
   throughput limitations remain. Phase 6 not started.
+
+## Phase 5: diagnostic sufficiency hardening (2026-12-20)
+
+**Status:** Implemented and regression verified on main from `770715e`.
+Quality acceptance remains pending post-hardening genuine evaluation and
+human semantic grading. Phase 6 not started.
+
+- Operator reported the original genuine Gemini corpus run: 12/12 validated
+  results, seven model responses, 11/12 overall decision agreement and 32/32
+  valid citation IDs. The ambiguous-traces case incorrectly produced
+  hypotheses from two error traces. Original corpus, labels, baseline reports
+  and results are preserved. The raw genuine report and completed human rubric
+  are not present in this workspace; these numbers are operator-reported, not
+  independently replayed here, and citation membership is not semantic accuracy.
+- Replaced generic distinct-anomaly gating with a shared, bounded diagnostic
+  lead policy requiring a specific problem-family indicator and a separate
+  anomalous observation. Generic timeout/error traces/slow probes alone,
+  healthy context, unrelated family indicators and repeated same-kind
+  observations in a single service cannot manufacture a lead. Explicit
+  database/upstream indicators may use incident-linked cross-service failure
+  context, not a proven dependency. No case IDs, reference labels, event-ID
+  chronology or causal links are used. The minimized snapshot has neither
+  observation timestamps nor dependency topology.
+- Providers now rank/select broad server-generated diagnostic leads with high
+  uncertainty and exact paired read-only recommendations/citations, or
+  abstain. Strict runtime validation rejects unsupported specific diagnoses,
+  free-form reasoning (including causal chains or temporal claims), confidence
+  and citation changes, and arbitrary recommendations. Invalid model output
+  stays a failed inference with reported usage; insufficient evidence abstains
+  locally before provider invocation. Existing schema, authentication, origin
+  isolation, redaction, credential handling, retries, persistence and human
+  review remain intact. Diagnostic signals are imperfect; this policy is
+  conservative and is not a semantic-correctness guarantee.
+- Preserved legacy report v1.0 replay/grade compatibility. New report v1.1
+  identifies `diagnostic-leads-v1`. Actual post-hardening mock report:
+  `evaluation/results/phase5-diagnostic-hardening/mock.json` validated 12/12,
+  five mock findings and seven local abstentions, zero external calls, 11/12
+  decision agreement, 20/20 valid citation IDs, expected abstention recall
+  6/6 vs prior mock 5/6, precision 6/7, original local-rule agreement 10/12.
+  Ambiguous traces now abstain; the generic timeout/injection case also abstains
+  against its original analyzed label. This safety/coverage tradeoff is
+  intentional; no labels changed and no genuine improvement is claimed.
+- Regression: 60/60 backend (isolated PostgreSQL 17.12, all six migrations),
+  2/2 collector, 14/14 benchmark harness Python including SQL fixture, 5/5
+  benchmark JS, 10/10 frontend = 91/91; production build and diff checks passed.
+  Seven new tests cover historical replay, eleven unseen ambiguous scenarios,
+  rank/abstention, unsupported claims, no provider invocation, and origin
+  checks. Both providers tested using stubs only. No heavy load or paid services.
+- Next: publish checkpoint and verify Actions, run a bounded authorized
+  free-tier Gemini evaluation against unchanged corpus with new report path,
+  complete human rubric and review actual results before Phase 5 acceptance.
+  No changes to prior performance or capacity evidence.

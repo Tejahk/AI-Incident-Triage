@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import os
 import time
 
+from app.analysis.diagnostics import POLICY_VERSION
 from app.analysis.evidence import sufficient
 from app.analysis.provider import analyze, Outcome
 from app.core.config import Settings
@@ -65,7 +66,7 @@ async def run_evaluation(mode, *, confirm_free_tier=False, max_calls=MAX_CALLS,
     assessment = "not_applicable_to_mock" if mode == "mock" else (
         "pending_human_review" if summary["genuine_model_results"] else "no_validated_model_results")
     return {
-        "report_version": "1.0", "created_at": datetime.now(timezone.utc).isoformat(),
+        "report_version": "1.1", "analysis_policy": POLICY_VERSION, "created_at": datetime.now(timezone.utc).isoformat(),
         "mode": mode, "origin": "simulated", "corpus_sha256": corpus_hash,
         "requested_model": cfg.analysis_model(),
         "provider_call_budget": max_calls if mode == "gemini" else 0,
