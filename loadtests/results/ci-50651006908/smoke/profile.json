@@ -1,0 +1,10 @@
+{
+  "source": "load-ci-smoke-fed7a1e3f82856dd",
+  "scheduled": 100,
+  "PROFILE": "smoke",
+  "RUN_ID": "ci-smoke-fed7a1e3f82856dd",
+  "TARGET": "http://127.0.0.1:8080",
+  "CONFIRM_AUTHORIZED": "YES",
+  "P95_MS": "500",
+  "CI_ACK_IDS": "1"
+}

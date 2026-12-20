@@ -209,8 +209,9 @@ No post-Phase-3 load benchmark has been run.
 
 ## Phase 4: evidence-grounded AI analysis
 
-**Status:** Implemented and locally verified; genuine provider and manual
-acceptance pending.
+**Status:** Accepted for verified scope (2026-12-20): foundation and manual
+workflow acceptance, simulated genuine Gemini inference and bounded hosted
+ingestion. See final acceptance record below for limitations.
 - Migration 005 retains origin-scoped evidence snapshots, bounded analysis jobs,
   validated results, requested/reported model, latency, available provider token
   usage, attempt and failure metadata, and explicit review notes/decision.
@@ -475,3 +476,51 @@ concurrent model inference, k6, or laptop/production performance.
   small pass. Docker unavailable locally, so hosted workflow performance
   after correction remains pending. Historic laptop reconciliation and
   larger-capacity claims remain unresolved. Phase 5 not started.
+
+### Phase 4 acceptance for verified scope (2026-12-20)
+
+- Resumed clean main at `6efb6ac3b29296ad1621dc3498c07683ccc8bfd1`.
+  Independently verified Foundation checks #12 (run 50650948198) and
+  Bounded ingestion performance #2 (run 50651006908, job 156292330670)
+  both successful on this commit. Artifact 17375493571 downloaded;
+  SHA-256 verified against GitHub. All three gates independently replayed
+  from original k6 summary, console and SQL snapshot with identical results.
+  Preserved measured reports at `loadtests/results/ci-50651006908/`.
+
+| Profile | Sent | Acknowledged/persisted | Acceptance | Overload | Requests/s | Accepted/s | p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Smoke | 100 | 100 | 100% | 0 | 9.98 | 9.98 | 4.39 |
+| Small | 1,000 | 1,000 | 100% | 0 | 99.90 | 99.90 | 4.27 |
+| Medium | 10,000 | 9,970 | 99.7% | 30 | 499.40 | 497.90 | 8.67 |
+
+- Each stage had one scheduler boundary no-op and exact scheduled HTTP
+  submissions. All 30 medium rejections were inflight_limit; no unexpected
+  responses or duplicates. Zero dropped iterations, accepted-event loss,
+  pending/dead/inconsistent jobs, outstanding capacity and detection backlog.
+  Independently matched each unique acknowledgment ID to both SQL sets and
+  to a deterministic scheduled ID. No real events or AI jobs were present.
+  All gates passed, artifacts uploaded and isolated Compose cleanup exited 0.
+- This verifies the bounded hosted INFO-log ingestion workload on a
+  four-logical-CPU standard Ubuntu runner with k6 1.0.0, two API and two
+  ingestion worker replicas, active detector, 600/s shared rate limit,
+  16 inflight/8 pool per API, temporary credentials and disabled AI.
+  It does not establish sustained throughput, detector-candidate throughput,
+  production capacity, concurrent model inference capacity or 500k burst
+  acceptance. No new stress test or paid service used in this acceptance turn.
+- Phase 4 accepted for the implemented and verified scope: existing security
+  and workflow guarantees, prior Windows user-reported Docker/health/incident/
+  mock/human review and refresh acceptance, previously verified desktop/mobile
+  layouts, user-reported genuine simulated Gemini inference (3,656 ms,
+  182 input/233 output tokens, one attempt, two citations, accepted review),
+  passing Foundation checks and the successful hosted benchmark above.
+  Genuine OpenAI inference, formal model quality evaluation and real-origin
+  external inference are not verified or newly authorized.
+- Historic laptop medium thresholds remain unmet: 9,708/9,985 acknowledged
+  (97.23%), 277 inflight rejections, 16 dropped iterations, 482.22 requests/s,
+  p95 180.28 ms. Original scheduled-count discrepancy and SQL reconciliation
+  remain unresolved; earlier laptop results and historical failed hosted gate
+  are retained. Do not infer zero laptop loss or production capacity from
+  the successful hosted run.
+- Documentation/evidence-only checkpoint; no runtime implementation changed.
+  Next: publish acceptance checkpoint and wait for explicit Phase 5 approval.
+  Phase 5 has not started.
