@@ -1,4 +1,4 @@
-import argparse, pathlib, sys, traceback
+import argparse, pathlib, re, sys, traceback
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,'scripts')
 from smoke_workflow import credentials
@@ -30,6 +30,27 @@ def start(p,scenario):
     p.get_by_role('button',name='View incident',exact=True).wait_for()
     p.wait_for_function("(previous)=>{const select=document.querySelector('[aria-label=\"Recent runs\"]');return select&&select.value&&select.value!==previous;}",arg=previous)
     p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+def selected_incident(p):
+    text = p.locator('.run-state > span').inner_text()
+    match = re.search(r'Incident #(\d+)', text)
+    assert match and '7 synthetic events' in text, 'run receipt lacks correlated incident'
+    return int(match.group(1))
+
+def assert_open_incident(p, incident_id):
+    # Playwright's visibility checks alone also pass for off-screen elements.
+    # Check the exact incident, loaded details, focus AND actual viewport.
+    panel = p.get_by_role('region', name='Incident detail')
+    panel.get_by_role('heading', name=f'Incident #{incident_id}', exact=True).wait_for()
+    panel.get_by_role('button', name='Open analysis').wait_for()
+    p.wait_for_function("""(id) => {
+        const panel = document.querySelector('[aria-label="Incident detail"]');
+        const header = panel?.querySelector('h2');
+        const box = header?.getBoundingClientRect();
+        return header?.textContent === 'Incident #' + id &&
+            document.activeElement === panel && box.top >= 0 && box.bottom <= innerHeight;
+    }""", arg=incident_id)
+    check(p)
+
 def flows(p,demo,viewport):
     p.get_by_text('SIMULATED DATA',exact=True).wait_for()
     p.get_by_role('button',name='Start scenario').wait_for()
@@ -38,6 +59,23 @@ def flows(p,demo,viewport):
         # ensure the control's latest request is rendered, not a previous enabled run
         p.wait_for_timeout(350)
         p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+        incident_id = selected_incident(p)
+        p.get_by_role('button', name=re.compile(rf'^#{incident_id} ')).wait_for()
+        p.get_by_role('button', name='View incident', exact=True).click()
+        assert_open_incident(p, incident_id)
+        # The original bug occurs when the same incident is already selected.
+        p.get_by_role('button', name='View incident', exact=True).click()
+        assert_open_incident(p, incident_id)
+        p.get_by_role('button', name=f'Open linked incident #{incident_id}', exact=True).click()
+        assert_open_incident(p, incident_id)
+        if scenario == 'db_timeout':
+            # Resolved filter excludes this open run. Direct opening must work.
+            p.locator('select[name="status"]').select_option('resolved')
+            p.get_by_role('button', name='Search', exact=True).click()
+            p.get_by_role('button', name='View incident', exact=True).click()
+            assert_open_incident(p, incident_id)
+            p.get_by_text(f'Incident #{incident_id} is outside the current register page or filters.', exact=False).wait_for()
+            assert not p.get_by_role('button', name=re.compile(rf'^#{incident_id} ')).count()
         p.get_by_role('button',name='View topology').click()
         p.get_by_role('button',name='Zoom in').click()
         p.get_by_role('button',name='Zoom out').click()
@@ -49,16 +87,28 @@ def flows(p,demo,viewport):
         p.get_by_text('Worker · observed evidence',exact=True).wait_for()
         check(p)
         if scenario=='memory_pressure': capture(p,('demo' if demo else 'live')+'-topology-'+viewport)
-        p.get_by_role('button',name='Open linked incident',exact=False).click()
-        p.get_by_role('button',name='Open analysis').wait_for()
+        p.get_by_role('button',name=f'Open linked incident #{incident_id}',exact=True).click()
+        assert_open_incident(p, incident_id)
     if viewport=='desktop':
         previous=p.get_by_label('Recent runs').input_value()
+        previous_incident = selected_incident(p)
         p.get_by_role('button',name='Replay',exact=True).click()
         p.wait_for_function("(previous)=>{const select=document.querySelector('[aria-label=\"Recent runs\"]');return select&&select.value&&select.value!==previous;}",arg=previous)
         p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+        replay_incident = selected_incident(p)
+        assert replay_incident != previous_incident
+        replay_run = p.get_by_label('Recent runs').input_value()
         p.get_by_role('button',name='Reset run',exact=True).click()
         p.get_by_text('Reset',exact=True).wait_for()
         p.get_by_role('button',name='View incident',exact=True).click()
+        assert_open_incident(p, replay_incident)
+        p.get_by_label('Recent runs').select_option(previous)
+        assert selected_incident(p) == previous_incident
+        p.get_by_role('button',name='View incident',exact=True).click()
+        assert_open_incident(p, previous_incident)
+        p.get_by_label('Recent runs').select_option(replay_run)
+        p.get_by_role('button',name='View incident',exact=True).click()
+        assert_open_incident(p, replay_incident)
         p.get_by_label('Assignee',exact=True).fill('Demo operator')
         p.get_by_role('button',name='Assign',exact=True).click()
         p.get_by_text('Assignee: Demo operator',exact=True).wait_for()

@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { OpsClient } from './types';
 import AnalysisPanel from './InvestigationPanel';
 import { ChevronRight, LogOut, RefreshCw, Search } from 'lucide-react';
 
 import type { Origin, View } from './types';
+export type IncidentSelection = { id: number; request: number };
 export type Page<T> = { items: T[]; next_cursor: number | null };
 export type Incident = { id: number; title: string; rule: string; severity: string; status: string; assignee: string | null; resolution: string | null; last_seen: string; evidence_count?: number; evidence_services?: number };
 export type Event = { id: number; source: string; kind: string; observed_at: string; payload: unknown };
 export type Timeline = { id: number; action: string; actor: string; recorded_at: string; details: unknown; event_pk: number | null; source: string | null; kind: string | null; observed_at: string | null; payload: unknown };
 export type Summary = { incidents: { open: number; in_progress: number; resolved: number; critical_active: number }; telemetry_last_24h: Record<string, number>; detection: { pending: number; dead: number } };
 
-export function useData<T>(client: OpsClient, path: string | null, revision: number) {
+export function useData<T>(client: OpsClient, path: string | null, revision: number | string) {
   const [state, setState] = useState<{ data?: T; error?: string; key: string }>({ key: '' });
   const key = path + ':' + revision;
   useEffect(() => {
@@ -37,9 +38,14 @@ function Pager({ cursor, next, onChange }: { cursor: number | null; next?: numbe
   return <div className="pager"><button className="secondary" disabled={cursor === null} onClick={() => onChange(null)}>First page</button><button disabled={next == null} onClick={() => onChange(next ?? null)}>Next page <ChevronRight size={15} aria-hidden="true" /></button></div>;
 }
 
-export function Detail({ client, id, revision, refresh, close }: { client: OpsClient; id: number; revision: number; refresh: () => void; close: () => void }) {
+export function Detail({ client, id, request, revision, refresh, close }: { client: OpsClient; id: number; request: number; revision: number; refresh: () => void; close: () => void }) {
   const panelRef=useRef<HTMLElement>(null);
-  useEffect(()=>{panelRef.current?.scrollIntoView?.({block:'start'});panelRef.current?.focus({preventScroll:true});},[id]);
+  // Each explicit open, including reopening the same ID, moves focus to the
+  // stable detail header. No async register/summary content precedes this panel.
+  useLayoutEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+    panelRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+  }, [id, request]);
   const detail = useData<Incident>(client, '/incidents/' + id, revision);
   const [cursor, setCursor] = useState<number | null>(null);
   const timeline = useData<Page<Timeline>>(client, '/incidents/' + id + '/timeline?limit=25' + (cursor ? '&before=' + cursor : ''), revision);
@@ -57,8 +63,8 @@ export function Detail({ client, id, revision, refresh, close }: { client: OpsCl
     finally { setBusy(false); }
   }
   const item = detail.data;
-  return <section ref={panelRef} tabIndex={-1} className="panel detail" aria-label="Incident detail"><div className="panel-heading"><h2>Incident #{id}</h2><button className="secondary" onClick={close}>Close</button></div>
-    {detail.error ? <p className="notice" role="alert">{detail.error}</p> : !item ? <p className="notice" role="status">Loading incident…</p> : <div className="detail-body">
+  return <section ref={panelRef} tabIndex={-1} className="panel detail" aria-label="Incident detail" aria-busy={!detail.data && !detail.error}><div className="panel-heading"><h2>Incident #{id}</h2><button className="secondary" onClick={close}>Close</button></div>
+    {detail.error ? <div className="detail-body"><p role="alert">{detail.error}</p><button className="secondary" onClick={refresh}>Retry incident details</button></div> : !item ? <p className="notice" role="status">Loading incident…</p> : <div className="detail-body">
       <h3>{item.title}</h3><div className="detail-meta"><span className={'severity ' + item.severity}>{item.severity}</span><span>{status(item.status)}</span><span>Assignee: {item.assignee || 'Unassigned'}</span><span>{item.evidence_count} evidence records · {item.evidence_services} services</span></div>
       {item.resolution && <p>Resolution: {item.resolution}</p>}
       <div className="workflow">
@@ -78,16 +84,25 @@ export function Detail({ client, id, revision, refresh, close }: { client: OpsCl
   </section>;
 }
 
-export function Dashboard({ client, origin, view, signOut, beforeRecords, afterRecords, externalRevision = 0, selectedIncident, onSelectIncident, demo = false }: { client: OpsClient; origin: Origin; view: View; signOut?: () => void; beforeRecords?: ReactNode; afterRecords?: ReactNode; externalRevision?: number; selectedIncident?: number | null; onSelectIncident?: (id: number | null) => void; demo?: boolean }) {
+export function Dashboard({ client, origin, view, signOut, beforeRecords, afterRecords, externalRevision = 0, detectedIncidentId, selection, onSelectIncident, demo = false }: { client: OpsClient; origin: Origin; view: View; signOut?: () => void; beforeRecords?: ReactNode; afterRecords?: ReactNode; externalRevision?: number; detectedIncidentId?: number | null; selection?: IncidentSelection | null; onSelectIncident?: (id: number | null) => void; demo?: boolean }) {
   const [localRevision, setRevision] = useState(0);
   const revision = localRevision + externalRevision;
   const [cursor, setCursor] = useState<number | null>(null);
   const [filters, setFilters] = useState('');
-  const [localSelected, setLocalSelected] = useState<number | null>(null);
-  const selected = selectedIncident === undefined ? localSelected : selectedIncident;
-  const setSelected = onSelectIncident ?? setLocalSelected;
-  const summary = useData<Summary>(client, '/summary', revision);
-  const result = useData<Page<Incident | Event>>(client, '/' + view + '?limit=25' + filters + (cursor ? '&before=' + cursor : ''), revision);
+  const [localSelection, setLocalSelection] = useState<IncidentSelection | null>(null);
+  const current = selection === undefined ? localSelection : selection;
+  const selected = current?.id ?? null;
+  function setSelected(id: number | null) {
+    if (onSelectIncident) onSelectIncident(id);
+    else setLocalSelection(previous => id === null ? null : { id, request: (previous?.request ?? 0) + 1 });
+  }
+  // A simulation status read can observe the detector's incident after the
+  // concurrent register read. Refresh the register when the run gains an ID,
+  // and on explicit navigation, independently of the current filter/page.
+  const observedRevision = revision + ':' + (detectedIncidentId ?? '');
+  const summary = useData<Summary>(client, '/summary', observedRevision);
+  const registerRevision = observedRevision + ':' + (current?.id ?? '') + ':' + (current?.request ?? '');
+  const result = useData<Page<Incident | Event>>(client, '/' + view + '?limit=25' + filters + (cursor ? '&before=' + cursor : ''), registerRevision);
   const refresh = () => setRevision(x => x + 1);
   const [autoRefresh,setAutoRefresh]=useState(false);
   useEffect(()=>{
@@ -104,6 +119,7 @@ export function Dashboard({ client, origin, view, signOut, beforeRecords, afterR
   return <div className="dashboard-layout">
     <div className="page-heading"><div><h1>{view === 'incidents' ? 'Command Center' : 'Live Telemetry'}</h1><p>{demo ? "Local demo records" : "Database records"} · {origin === 'real' ? 'Real telemetry only' : 'Simulated telemetry only'}</p></div><div className="actions">{view==="telemetry"&&<button className="secondary" aria-pressed={autoRefresh} onClick={()=>setAutoRefresh(v=>!v)}>Auto refresh: {autoRefresh?"on":"off"}</button>}<button className="secondary" onClick={refresh}><RefreshCw size={15} aria-hidden="true" /> Refresh</button>{signOut && <button className="secondary" onClick={signOut}><LogOut size={15} aria-hidden="true" /> Sign out</button>}</div></div>
     <div className={'origin-banner ' + origin}><strong>{origin === 'real' ? 'REAL DATA' : 'SIMULATED DATA'}</strong> {origin === 'real' ? 'Collector-authenticated origin' : demo ? <><strong>DETERMINISTIC DEMO</strong> No backend or model inference. Reload clears session changes.</> : 'Test and load-generated records'}</div>
+    {view === 'incidents' && current && <Detail key={current.id} client={client} id={current.id} request={current.request} revision={revision} refresh={refresh} close={() => setSelected(null)} />}
     {summary.error ? <p className="notice" role="alert">{summary.error}</p> : !counts ? <p role="status">Loading database summary…</p> : <><div className="metrics">{([['Open incidents', counts.incidents.open], ['Investigating', counts.incidents.in_progress], ['Critical active', counts.incidents.critical_active], ['Resolved', counts.incidents.resolved]] as const).map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></div>)}</div><p className="scope-note">Detection jobs: {counts.detection.pending} pending, {counts.detection.dead} dead · Last 24 hours: {counts.telemetry_last_24h.log ?? 0} logs, {counts.telemetry_last_24h.metric ?? 0} metrics, {counts.telemetry_last_24h.trace ?? 0} traces</p></>}
     {beforeRecords}
     <section className="panel records"><div className="panel-heading"><h2>{view === 'incidents' ? 'Incident register' : 'Telemetry records'}</h2><span>Newest first</span></div>
@@ -111,10 +127,10 @@ export function Dashboard({ client, origin, view, signOut, beforeRecords, afterR
         {view === 'incidents' ? <><label>Status<select name="status"><option value="">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select></label><label>Severity<select name="severity"><option value="">All severities</option>{severities.map(s => <option key={s}>{s}</option>)}</select></label></> : <><label>Kind<select name="kind" aria-label="Kind"><option value="">All kinds</option><option>log</option><option>metric</option><option>trace</option></select></label><label>Source<input name="source" maxLength={100} /></label><label>Payload contains<input name="q" maxLength={100} /></label><label>Trace ID<input name="trace_id" pattern="[0-9a-f]{32}" maxLength={32} /></label></>}
         <button><Search size={15} aria-hidden="true" /> Search</button>
       </form>
+      {view === 'incidents' && selected !== null && result.data && !result.data.items.some(row => row.id === selected) && <p className="notice">Incident #{selected} is outside the current register page or filters. <button className="table-link" onClick={() => setSelected(selected)}>Return to incident #{selected}</button></p>}
       {result.error ? <p className="notice" role="alert">{result.error}</p> : !result.data ? <p className="notice" role="status">Loading records…</p> : result.data.items.length === 0 ? <p className="notice">No matching records.</p> : <div className="table-scroll" tabIndex={0} aria-label="Records table"><table><thead><tr>{(view === 'incidents' ? ['Incident', 'Severity', 'Status', 'Assignee', 'Last seen'] : ['Event', 'Kind', 'Source', 'Observed at', 'Payload']).map(h => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{result.data.items.map(row => 'title' in row ? <tr key={row.id}><td><button className="table-link" onClick={() => setSelected(row.id)}>#{row.id} {row.title}</button></td><td><span className={'severity ' + row.severity}>{row.severity}</span></td><td>{status(row.status)}</td><td>{row.assignee || 'Unassigned'}</td><td>{time(row.last_seen)}</td></tr> : <tr key={row.id}><td>#{row.id}</td><td>{row.kind}</td><td>{row.source}</td><td>{time(row.observed_at)}</td><td><details><summary>View payload</summary><pre>{JSON.stringify(row.payload, null, 2)}</pre></details></td></tr>)}</tbody></table></div>}
       <Pager cursor={cursor} next={result.data?.next_cursor} onChange={setCursor} />
     </section>
     {afterRecords}
-    {view === "incidents" && selected !== null && <Detail key={selected} client={client} id={selected} revision={revision} refresh={refresh} close={() => setSelected(null)} />}
   </div>;
 }

@@ -271,7 +271,7 @@ pre {background:#0b1220;color:#c8d6e8;font:11px/1.6 'JetBrains Mono',monospace;m
 .dashboard-layout {display:flex;flex-direction:column;}
 .dashboard-layout>.page-heading {margin-bottom:14px;}
 .dashboard-layout>.historical {margin-top:14px;}
-.dashboard-layout>.detail {scroll-margin-top:14px;}
+.dashboard-layout>.detail {margin:0 0 16px;scroll-margin-top:14px;}
 .dashboard-layout>.scope-note {margin:8px 0 6px;}
 .dashboard-layout>.records {margin-top:2px;}
 .compact .graph {height:185px;}

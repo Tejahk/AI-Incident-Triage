@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import ProductWorkspace from './workspace/ProductWorkspace';
 import { createDemoClient } from '../demo/demoClient';
 import { signalState } from './workspace/Topology';
-import type { Run } from './workspace/types';
-import type { Page, Event } from './workspace/Records';
+import type { OpsClient, Run } from './workspace/types';
+import type { Page, Event, Incident } from './workspace/Records';
 
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('starts, idempotently retries, replays and resets only a selected demo run',async()=>{
@@ -90,4 +90,124 @@ it('bounds actual authenticated browser operations and skips canceled queued rea
   await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));
   completions.shift()!();await fourth;
   expect(peak).toBe(2);
+});
+
+it('opens the reported incident and refocuses it on repeated simulator and topology links',async()=>{
+  vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+  const client=createDemoClient();
+  for(const [index,scenario] of ['db_timeout','memory_pressure','service_cascade'].entries()){
+    await client('/simulate',{method:'POST',body:JSON.stringify({action:'start',scenario,request_id:'navigation-'+index})});
+  }
+  const {items:[run]}=await client<{items:Run[]}>('/simulations');
+  expect(run.incident_id).toBe(57);
+  render(<ProductWorkspace client={client} origin="simulated" demo/>);
+  const view=await screen.findByRole('button',{name:'View incident'});
+  fireEvent.click(view);
+  const panel=await screen.findByRole('region',{name:'Incident detail'});
+  expect(panel).toHaveFocus();
+  expect(await screen.findByRole('heading',{name:'Incident #57'})).toBeVisible();
+  await screen.findByText('7 evidence records · 4 services');
+  view.focus();
+  fireEvent.click(view);
+  expect(panel).toHaveFocus();
+  const link=await screen.findByRole('button',{name:'Open linked incident #57'});
+  link.focus();
+  fireEvent.click(link);
+  expect(panel).toHaveFocus();
+});
+
+
+it('refreshes the register when delayed detection supplies the incident ID',async()=>{
+  const demo=createDemoClient();
+  const stale=await demo<Page<Incident>>('/incidents?limit=25');
+  let staleNextRegister=false;
+  let servedStale=false;
+  let created:Run|null=null;
+  const client:OpsClient=async<T,>(path:string,init?:RequestInit):Promise<T>=>{
+    if(path==='/simulate'&&init?.method==='POST'){
+      created=await demo<Run>(path,init);
+      staleNextRegister=true;
+      // Model asynchronous backend admission followed by detection.
+      return {...created,incident_id:null,job_state:'pending'} as T;
+    }
+    if(path==='/incidents?limit=25'&&staleNextRegister){
+      staleNextRegister=false;servedStale=true;return stale as T;
+    }
+    return demo<T>(path,init);
+  };
+  render(<ProductWorkspace client={client} origin="simulated"/>);
+  await screen.findByRole('button',{name:'#9 Database timeout'});
+  fireEvent.change(screen.getByLabelText('Scenario'),{target:{value:'memory_pressure'}});
+  fireEvent.click(screen.getByRole('button',{name:'Start scenario'}));
+  await screen.findByRole('button',{name:'#25 Memory pressure'});
+  expect(servedStale).toBe(true);
+  expect(created).not.toBeNull();
+  fireEvent.click(await screen.findByRole('button',{name:'View incident'}));
+  const detail=await screen.findByRole('region',{name:'Incident detail'});
+  expect(within(detail).getByRole('heading',{name:'Incident #25'})).toBeVisible();
+  expect(await within(detail).findByRole('heading',{name:'Memory pressure'})).toBeVisible();
+});
+
+it('opens by exact ID outside the current page and filters without changing the register query',async()=>{
+  const demo=createDemoClient();
+  for(const [index,scenario] of ['db_timeout','memory_pressure','service_cascade'].entries()){
+    await demo('/simulate',{method:'POST',body:JSON.stringify({action:'start',scenario,request_id:'pagination-'+index})});
+  }
+  const calls:string[]=[];
+  const client:OpsClient=<T,>(path:string,init?:RequestInit)=>{
+    calls.push(path);
+    // Use one item per page to exercise a real cursor without many test runs.
+    return demo<T>(path.replace('/incidents?limit=25','/incidents?limit=1'),init);
+  };
+  render(<ProductWorkspace client={client} origin="simulated" demo/>);
+  await screen.findByRole('button',{name:'#57 Cascading service failure'});
+  await screen.findByRole('button',{name:'View incident'});
+  fireEvent.click(screen.getByRole('button',{name:'Next page'}));
+  await screen.findByRole('button',{name:'#41 Memory pressure'});
+  fireEvent.click(screen.getByRole('button',{name:'View incident'}));
+  const detail=await screen.findByRole('region',{name:'Incident detail'});
+  expect(await within(detail).findByRole('heading',{name:'Cascading service failure'})).toBeVisible();
+  expect(detail).toHaveFocus();
+  await screen.findByText('Incident #57 is outside the current register page or filters.',{exact:false});
+  expect(screen.queryByRole('button',{name:'#57 Cascading service failure'})).toBeNull();
+  expect(calls).toContain('/incidents/57');
+  expect(calls).toContain('/incidents?limit=25&before=57');
+  // Search still works and deliberately excludes the selected open incident.
+  fireEvent.change(screen.getByLabelText('Status'),{target:{value:'resolved'}});
+  fireEvent.click(screen.getByRole('button',{name:'Search'}));
+  await screen.findByText('No matching records.');
+  fireEvent.click(screen.getByRole('button',{name:'View incident'}));
+  const filteredDetail=await screen.findByRole('region',{name:'Incident detail'});
+  expect(await within(filteredDetail).findByRole('heading',{name:'Cascading service failure'})).toBeVisible();
+  await screen.findByText('Incident #57 is outside the current register page or filters.',{exact:false});
+  expect(calls).toContain('/incidents?limit=25&status=resolved');
+  const returnButton=screen.getByRole('button',{name:'Return to incident #57'});
+  returnButton.focus();fireEvent.click(returnButton);
+  expect(filteredDetail).toHaveFocus();
+});
+
+it('ignores a late detail response after switching to another run incident',async()=>{
+  const demo=createDemoClient();
+  const next=await demo<Run>('/simulate',{method:'POST',body:JSON.stringify({action:'start',scenario:'memory_pressure',request_id:'late-detail'})});
+  let release!:()=>void;
+  let requested=false;
+  const client:OpsClient=async<T,>(path:string,init?:RequestInit)=>{
+    if(path==='/incidents/'+next.incident_id){
+      const result=await demo<T>(path,init);
+      requested=true;
+      await new Promise<void>(resolve=>{release=resolve;});
+      return result; // model an old response arriving after navigation
+    }
+    return demo<T>(path,init);
+  };
+  render(<ProductWorkspace client={client} origin="simulated" demo/>);
+  fireEvent.click(await screen.findByRole('button',{name:'View incident'}));
+  await waitFor(()=>expect(requested).toBe(true));
+  fireEvent.change(screen.getByLabelText('Recent runs'),{target:{value:'00000000-0000-4000-8000-000000000001'}});
+  fireEvent.click(screen.getByRole('button',{name:'View incident'}));
+  const detail=await screen.findByRole('region',{name:'Incident detail'});
+  expect(await within(detail).findByRole('heading',{name:'Database timeout'})).toBeVisible();
+  release();
+  await waitFor(()=>expect(within(detail).getByRole('heading',{name:'Incident #9'})).toBeVisible());
+  expect(within(detail).queryByRole('heading',{name:'Memory pressure'})).toBeNull();
 });

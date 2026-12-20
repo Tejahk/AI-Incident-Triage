@@ -834,3 +834,55 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   do not disable certificate checks), verify Foundation checks and
   Deployment smoke, then run Publish static portfolio demo and verify updated
   hosted interface. No new production capacity or accuracy claims.
+
+### Phase 7 incident navigation correction (2026-12-21)
+
+- Resumed clean main at `b7de02f99f671d13e8dd7b82b0bccf8aa360c002`,
+  confirmed against GitHub main. Foundation checks
+  [50667410667](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50667410667)
+  and Pages publication
+  [50667485084](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50667485084)
+  succeeded for that baseline. Operator subsequently reported that Incident #57
+  appeared in a completed simulator receipt but its navigation returned to
+  Command Center without showing detail.
+- Reproduced the same-ID navigation failure using deterministic demo Incident
+  #57: a second open retained focus on the trigger. Previously both incident
+  links called generic section navigation (scroll to top) and stored only the
+  numeric ID, so reopening the same ID did not rerun the mount-only focus effect.
+  Detail also appeared below asynchronously expanding dashboard content.
+  A separate regression reproduced a stale register read when the detector's
+  incident ID arrived through the simulator poll after the concurrent list
+  request. Pagination/status filters can legitimately exclude a linked ID;
+  the direct incident resource does not depend on that list. The operator's
+  previous ephemeral browser session was not available for inspection.
+- Fixed shared navigation by retaining an explicit open request per selection,
+  giving the detail panel sole responsibility for scroll/focus on every open,
+  and rendering it before asynchronously loaded dashboard sections. The register
+  and summary refresh when a run gains its incident ID; explicit selection
+  refreshes the register without clearing the user's filter/cursor. Details
+  use the exact incident ID and show a retryable error if reading fails.
+  A selected incident absent from the current page/filter has a clear return
+  link. No API, schema, simulator generation, origin/authentication or
+  analysis/review behavior changed.
+- Regression: 19/19 frontend tests (four added: #57 repeat focus and both
+  links, delayed detector/register synchronization, filtered/paginated
+  navigation, late detail response during incident switch), 65/65 PostgreSQL
+  backend, 2/2 collector, 2/2 deployment helper, 14/14 Python benchmark
+  harness and 5/5 Node scheduler tests (107/107). Live and demo production
+  builds and archived asset consistency check passed.
+- Strengthened browser verification checked the precise receipt ID, focused
+  detail region and actual heading viewport (rather than DOM visibility
+  alone) for all three desktop scenarios in both modes, plus 400x689 mobile
+  checks. Repeated simulator and compact/full topology links, filtered
+  register, replay with distinct incident ID, scoped reset preserving original
+  and replay incidents, assignment, mock analysis, human review, resolution,
+  and previous telemetry/evaluation/audit controls passed. No unexpected demo
+  network calls or document overflow. Combined Phase 6 and Phase 7 disposable
+  PostgreSQL workflow and both SQL gates passed: five simulator runs, 35/35
+  accepted/reserved/materialized, zero unfinished/dead jobs or real events.
+  No genuine provider requests or load benchmarks made.
+- Pending: publish this corrective main checkpoint, verify its Foundation
+  checks, optionally run Deployment smoke, and republish the free static Pages
+  artifact. The baseline published build is still the one with the reported
+  issue until replaced. Docker Engine was unavailable here; backend-connected
+  browser validation used local PostgreSQL, FastAPI and existing workers.
