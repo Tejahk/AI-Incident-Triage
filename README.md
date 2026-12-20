@@ -230,16 +230,19 @@ monitored; Phase 2 burst throughput has not been remeasured with the detector en
 
 Analysis is disabled by default. Configure the private root `.env` and rebuild
 with `docker compose up --build -d` (preserve existing replica counts and volume).
-Migration 005 adds the analysis queue and review history; the `analysis` service
+Migration 005 adds the analysis queue and review history; migration 006 adds
+Gemini with a database-enforced simulated-origin constraint; the `analysis` service
 runs the independent worker. For local non-Docker use, run
 `python -m app.analysis.worker` in a separate backend terminal.
 
 | Setting | Purpose |
 | --- | --- |
-| AI_PROVIDER | disabled (default), mock (deterministic demonstration), or openai (external inference) |
+| AI_PROVIDER | disabled (default), mock (deterministic demonstration), openai, or gemini (simulated-only external inference) |
 | AI_MODEL | Configurable OpenAI model supporting strict JSON-schema Chat Completions; default gpt-4.1-mini |
 | AI_API_KEY | Provider API key; keep private, supplied only to the Compose analysis worker |
-| AI_ALLOW_REAL | false by default; explicit opt-in for transmitting minimized real telemetry to the provider |
+| AI_GEMINI_MODEL | gemini-3.5-flash-lite (default), or gemini-2.5-flash-lite (legacy access only) |
+| AI_GEMINI_API_KEY | Gemini API key; private, supplied only to the Compose analysis worker |
+| AI_ALLOW_REAL | false by default; explicit opt-in for OpenAI only; Gemini always denies real origin |
 | AI_TIMEOUT_SECONDS | Total deadline per provider attempt, default 15, range 1-20 seconds |
 
 Open the incident register using an operator token, select an incident, open
@@ -252,13 +255,60 @@ must abstain from Phase 4 root-cause analysis. Review the original evidence and
 submit explicit accept or reject notes; review neither resolves the incident nor
 runs any action. Earlier analyses remain in paginated history.
 
-For genuine inference use `AI_PROVIDER=openai`, a compatible model, and a valid
+For OpenAI inference use `AI_PROVIDER=openai`, a compatible model, and a valid
 API key obtained from the provider. No credential should be pasted into the UI or
 chat. Only simulated-origin requests can use the external provider by default.
 Before enabling real-origin inference, obtain authorization for external processing
 and review the provider's data handling terms. OpenAI requests use a fixed HTTPS
 endpoint with no redirects, tools, raw telemetry, or operator notes; `store:false`
 is requested but does not guarantee zero provider-side retention.
+
+
+### Gemini free-tier verification
+
+Google's [pricing](https://ai.google.dev/gemini-api/docs/pricing),
+[structured output](https://ai.google.dev/gemini-api/docs/structured-output),
+[REST API](https://ai.google.dev/api/generate-content) and
+[model documentation](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
+were checked on 2026-12-20. Gemini 3.5 Flash-Lite lists free-tier input/output
+and structured-output support. The 2.5 Flash-Lite model also lists free pricing,
+but Google limits its access to prior active users. Availability and limits
+depend on the project, region and current provider policy. Free-tier content
+may be used to improve Google's products; never send actual incidents, personal
+data or sensitive telemetry to Gemini, even under a simulated credential.
+
+1. Create a dedicated Google AI Studio API key in a project with **billing
+   disabled** and confirm free-tier model access. Do not activate billing.
+2. Edit the existing git-ignored root `.env` privately (do not overwrite other
+   credentials, paste keys into chat/UI, or commit the file). Configure:
+
+   ```dotenv
+   AI_PROVIDER=gemini
+   AI_GEMINI_MODEL=gemini-3.5-flash-lite
+   AI_GEMINI_API_KEY=
+   AI_ALLOW_REAL=false
+   ```
+
+   Fill the empty key locally. The adapter cannot verify the billing tier from
+   the API key; the operator must verify it before starting. No automatic paid
+   model or provider fallback is implemented.
+3. Run `docker compose up --build -d --scale api=2 --scale worker=2` and
+   `docker compose ps -a`; confirm migration 006 and analysis worker startup.
+   Use the existing simulated operator token and a wholly synthetic correlated
+   incident with two distinct diagnostic observations. Request one analysis.
+4. Verify provider Gemini, model version, cited event IDs, uncertainty,
+   latency, provider token counts when available, and explicit human review.
+   If quota is exhausted (HTTP 429), the worker records a failure without retry
+   or fallback. Do not enable billing or increase load to work around limits.
+   Restore `AI_PROVIDER=mock` or `disabled` when finished and recreate the services.
+
+Gemini uses a fixed HTTPS generateContent endpoint, API key header, no tools
+or redirects, JSON MIME type and the shared schema's supported subset. All
+responses still undergo full local validation, including unsupported string
+length constraints, evidence citations and secret rejection. Input/output
+token fields record reported prompt/candidate counts, not a billing estimate
+or internal thinking-token total. Genuine inference remains pending until a
+successful authorized free-tier test; automated tests use stubbed transport.
 
 Evidence is minimized to at most 20 recent incident-linked records. Only stable
 database event IDs, per-snapshot pseudonyms, normalized log severity and

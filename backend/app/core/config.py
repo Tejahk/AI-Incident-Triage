@@ -22,13 +22,28 @@ class Settings(BaseSettings):
     worker_max_attempts: int = Field(default=5, ge=1, le=20)
     ops_real_token: SecretStr = SecretStr("")
     ops_simulated_token: SecretStr = SecretStr("")
-    ai_provider: Literal["disabled", "mock", "openai"] = "disabled"
+    ai_provider: Literal["disabled", "mock", "openai", "gemini"] = "disabled"
     ai_model: str = Field(default="gpt-4.1-mini", pattern=r"^[A-Za-z0-9._:-]{1,100}$")
     ai_api_key: SecretStr = SecretStr("")
+    ai_gemini_model: Literal["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"] = "gemini-3.5-flash-lite"
+    ai_gemini_api_key: SecretStr = SecretStr("")
     ai_allow_real: bool = False
     ai_timeout_seconds: float = Field(default=15, ge=1, le=20)
     telemetry_real_token: SecretStr = SecretStr("")
     telemetry_simulated_token: SecretStr = SecretStr("")
+
+
+    def analysis_allowed(self, origin: str) -> bool:
+        if self.ai_provider == "gemini":
+            return origin == "simulated"
+        return self.ai_provider == "mock" or (
+            self.ai_provider == "openai" and (origin == "simulated" or self.ai_allow_real)
+        )
+
+    def analysis_model(self) -> str:
+        if self.ai_provider == "gemini":
+            return self.ai_gemini_model
+        return self.ai_model if self.ai_provider == "openai" else "deterministic-mock"
 
 
 @lru_cache

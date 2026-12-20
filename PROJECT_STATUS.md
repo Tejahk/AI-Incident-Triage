@@ -343,3 +343,44 @@ concurrent model inference, k6, or laptop/production performance.
   complete genuine inference when authorized credits are available and
   reconciliation on stable, adequately provisioned infrastructure.
   Phase 5 not started and remains locked pending explicit approval.
+
+### Phase 4 Gemini provider and refresh acceptance (2026-12-20)
+
+- Resumed clean main at `c30a216408d92ee922c944695278302c0a8d8104`.
+  User-reported Windows manual analysis refresh verification passed.
+  GitHub Actions Foundation checks #9 (run 50633796663) independently
+  verified successful for c30a216.
+- Official Google [pricing](https://ai.google.dev/gemini-api/docs/pricing),
+  [structured output](https://ai.google.dev/gemini-api/docs/structured-output),
+  [REST API](https://ai.google.dev/api/generate-content) and
+  [3.5 Flash-Lite model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)
+  documentation checked. 3.5 Flash-Lite lists free input/output and structural
+  JSON schema support; 2.5 Flash-Lite also lists free pricing but access is
+  restricted to prior active users. Free-tier limits and eligibility vary;
+  Google may use free-tier content to improve products.
+- Optional Gemini adapter added; disabled, mock and OpenAI modes retained.
+  Defaults to 3.5 Flash-Lite with 2.5 Flash-Lite as the legacy option.
+  Dedicated key is injected only into the analysis worker in Compose.
+  Gemini is simulated-origin only, independently of AI_ALLOW_REAL, enforced
+  by admission/history, worker dispatch and migration 006's check constraint.
+  Existing evidence minimization, shared strict schema, citations, abstention,
+  human review, fixed HTTPS destination, bounded response, timeout and retry
+  controls retained. Quota rejection is not retried or routed elsewhere.
+- PostgreSQL 17.12 isolated test database: all six migrations applied and
+  migration idempotency checked; 45/45 backend tests (including seven Gemini
+  tests and extended durable workflow test), 2/2 collector tests, 10/10
+  frontend tests (57/57 total). TypeScript production build passed.
+  External inference responses in tests are stubbed, not genuine.
+- No paid services or live Gemini calls used. Genuine inference pending:
+  configure a privately held authorized Gemini key in a billing-disabled
+  free-tier project and confirm model availability before testing only
+  sanitized, wholly synthetic incidents; see README. Provider billing tier
+  cannot be verified by the adapter. OpenAI inference remains pending due to
+  zero API credits. Windows Docker migration 006/startup and this checkpoint's
+  GitHub Actions are pending publication and laptop verification.
+- Previous performance results, unmet thresholds and pending laptop SQL
+  reconciliation remain unchanged. Laptop stability limits additional load;
+  do not increase scale without adequate authorized infrastructure.
+- Next: publish checkpoint, verify Actions, apply migration 006 on Windows,
+  and perform authorized free-tier simulated inference and review. Phase 5
+  remains locked pending explicit approval.

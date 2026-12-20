@@ -115,7 +115,8 @@ available. No individual user identity or production deployment is claimed.
 An authenticated operator queues an origin-scoped incident analysis. Admission
 snapshots the latest 20 linked evidence records, converts them to allowlisted
 features with pseudonymized service identifiers, and stores the resulting JSON
-in migration 005's `incident_analyses` table. Original telemetry remains in
+in migration 005's `incident_analyses` table (migration 006 permits Gemini
+only for simulated origin). Original telemetry remains in
 PostgreSQL. Neither ingestion nor detection invokes a model. The database
 enforces a single active analysis per incident; a nonwaiting advisory lock
 serializes bounded admission. The worker claims pending jobs with SKIP LOCKED
@@ -125,10 +126,11 @@ automatically repeating a potentially charged call. Analysis changes never
 alter the incident status.
 
 `app/analysis/evidence.py` implements data minimization, `schema.py` strict
-validation and citation checks, `provider.py` the mock or OpenAI adapter,
+validation and citation checks, `provider.py` the mock, OpenAI or Gemini adapter,
 `storage.py` the durable analysis/review workflow and `worker.py` independent
 processing. AI defaults to disabled; external real-data analysis requires
-explicit configuration. No raw user-controlled instructions are sent:
+explicit configuration for OpenAI; Gemini is always simulated-only in API,
+worker and database. No raw user-controlled instructions are sent:
 log content becomes fixed recognized signal labels, other arbitrary strings are
 omitted, and a fixed system instruction treats evidence as untrusted. The
 provider has no tools and no access to operator credentials or recovery actions.

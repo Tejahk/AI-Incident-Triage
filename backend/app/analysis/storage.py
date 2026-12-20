@@ -27,7 +27,7 @@ def require_incident(conn, origin, incident_id):
 def enqueue(cfg, origin, incident_id):
     with pooled(cfg, namespace="operations") as conn, conn.cursor(row_factory=dict_row) as cur:
         require_incident(conn, origin, incident_id)
-        if cfg.ai_provider == "disabled" or (cfg.ai_provider == "openai" and origin == "real" and not cfg.ai_allow_real):
+        if not cfg.analysis_allowed(origin):
             raise Disabled
         # Nonwaiting shared admission across horizontally scaled API processes.
         if not conn.execute("SELECT pg_try_advisory_xact_lock(746812041)").fetchone()[0]:
@@ -49,7 +49,7 @@ def enqueue(cfg, origin, incident_id):
         return cur.execute("""
             INSERT INTO incident_analyses(origin,incident_id,provider,requested_model,evidence)
             VALUES (%s,%s,%s,%s,%s) RETURNING """+COLUMNS,
-            (origin,incident_id,cfg.ai_provider,cfg.ai_model if cfg.ai_provider=="openai" else "deterministic-mock",Jsonb(evidence))).fetchone()
+            (origin,incident_id,cfg.ai_provider,cfg.analysis_model(),Jsonb(evidence))).fetchone()
 
 
 def history(cfg, origin, incident_id, before, limit):
@@ -58,7 +58,7 @@ def history(cfg, origin, incident_id, before, limit):
         rows = cur.execute("SELECT "+COLUMNS+""" FROM incident_analyses
             WHERE origin=%s AND incident_id=%s AND (%s::bigint IS NULL OR id<%s)
             ORDER BY id DESC LIMIT %s""",(origin,incident_id,before,before,limit+1)).fetchall()
-        enabled = cfg.ai_provider != "disabled" and (cfg.ai_provider!="openai" or origin!="real" or cfg.ai_allow_real)
+        enabled = cfg.analysis_allowed(origin)
         return {"items": rows[:limit], "next_cursor": rows[limit-1]["id"] if len(rows)>limit else None,
                 "enabled": enabled, "configured_provider": cfg.ai_provider}
 

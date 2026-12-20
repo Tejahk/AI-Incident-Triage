@@ -48,6 +48,7 @@ services:
       OPS_SIMULATED_TOKEN: ${OPS_SIMULATED_TOKEN:-}
       AI_PROVIDER: ${AI_PROVIDER:-disabled}
       AI_MODEL: ${AI_MODEL:-gpt-4.1-mini}
+      AI_GEMINI_MODEL: ${AI_GEMINI_MODEL:-gemini-3.5-flash-lite}
       AI_ALLOW_REAL: ${AI_ALLOW_REAL:-false}
     depends_on:
       migrate:
@@ -82,8 +83,10 @@ services:
       <<: *ingestion_env
       AI_PROVIDER: ${AI_PROVIDER:-disabled}
       AI_MODEL: ${AI_MODEL:-gpt-4.1-mini}
+      AI_GEMINI_MODEL: ${AI_GEMINI_MODEL:-gemini-3.5-flash-lite}
       AI_ALLOW_REAL: ${AI_ALLOW_REAL:-false}
       AI_API_KEY: ${AI_API_KEY:-}
+      AI_GEMINI_API_KEY: ${AI_GEMINI_API_KEY:-}
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-15}
     depends_on:
       migrate:

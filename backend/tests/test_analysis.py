@@ -200,3 +200,20 @@ class AnalysisIntegrationTests(unittest.TestCase):
             model_row=client.get(base,headers=headers(OPS_SIM)).json()["items"][0]
             self.assertEqual((model_row["inference_kind"],model_row["model"],model_row["input_tokens"],model_row["output_tokens"],model_row["provider_attempts"]),("model","gpt-test-version",80,30,1))
             self.assertIsNotNone(model_row["latency_ms"])
+            # Gemini's simulated-only policy also holds with real-data opt-in.
+            gemini_cfg = settings.model_copy(update={"ai_provider": "gemini", "ai_allow_real": True})
+            app.dependency_overrides[get_settings] = lambda: gemini_cfg
+            real_base = f"/api/ops/incidents/{real}/analyses"
+            self.assertFalse(client.get(real_base, headers=headers(OPS_REAL)).json()["enabled"])
+            self.assertEqual(client.post(real_base, headers=headers(OPS_REAL)).status_code, 403)
+            gemini_job = client.post(base, headers=headers(OPS_SIM)).json()
+            self.assertEqual((gemini_job["provider"], gemini_job["requested_model"]),
+                             ("gemini", gemini_cfg.ai_gemini_model))
+            # Stubbed transport result only, never a genuine provider request.
+            with patch("app.analysis.provider.call_gemini", new_callable=AsyncMock) as adapter:
+                adapter.return_value = (mock(gemini_job["evidence"]), "gemini-test-version", 12, 8)
+                self.assertTrue(asyncio.run(process_one(gemini_cfg)))
+            row = client.get(base, headers=headers(OPS_SIM)).json()["items"][0]
+            self.assertEqual((row["provider"], row["status"], row["model"], row["input_tokens"], row["review_status"]),
+                             ("gemini", "completed", "gemini-test-version", 12, "pending"))
+            self.assertEqual(client.post(base+f"/{row['id']}/review", headers=headers(OPS_SIM), json=body).json()["review_status"], "accepted")

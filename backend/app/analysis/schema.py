@@ -44,7 +44,7 @@ class Analysis(Strict):
 
 # Output is not executed. Reject obvious credentials/PII, control characters and private keys.
 SENSITIVE = re.compile(
-    r"(?i)(?:\b(?:sk-[a-z0-9_-]{8,}|bearer\s+[a-z0-9._-]{8,}|"
+    r"(?i)(?:\b(?:sk-[a-z0-9_-]{8,}|AIza[a-z0-9_-]{20,}|bearer\s+[a-z0-9._-]{8,}|"
     r"(?:password|secret|api[_ -]?key|token)\s*[:=]\s*\S+)|"
     r"-----BEGIN .*PRIVATE KEY-----|[\w.+-]+@[\w.-]+\.[a-z]{2,}|"
     r"\b(?:\d{1,3}\.){3}\d{1,3}\b|[\x00-\x08\x0b\x0c\x0e-\x1f])"
