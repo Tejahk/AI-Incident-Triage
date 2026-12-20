@@ -104,3 +104,40 @@ Docker Engine is unavailable. Use the bounded manually triggered
 [Deployment smoke](../.github/workflows/deployment-smoke.yml) workflow and the
 [static Pages workflow](../.github/workflows/portfolio-pages.yml) when free
 eligibility is confirmed. No paid infrastructure has been used.
+
+## Phase 7 interactive product verification (2026-12-21)
+
+Phase 6 hosted Foundation checks (50660651187), isolated Deployment smoke
+(50660875052), and Pages publication (50661291497) succeeded on e2e1ff3.
+The deployed Phase 6 public URL is
+[https://tejahk.github.io/AI-Incident-Triage/](https://tejahk.github.io/AI-Incident-Triage/).
+Phase 7's new artifact is locally verified, not yet hosted.
+
+| Regression suite | Passed |
+| --- | ---: |
+| Backend with PostgreSQL integration | 65/65 |
+| Frontend | 15/15 |
+| Collector | 2/2 |
+| Deployment helper | 2/2 |
+| Python benchmark harness | 14/14 |
+| Node scheduling | 5/5 |
+| Total | 103/103 |
+
+Both production builds and archived asset consistency check passed. Actual
+browser checks covered private authenticated mock-only runtime and isolated
+static demo at desktop 1440x900 and mobile 400x689; the static browser made
+no API or external requests. The isolated simulator run reconciled 35/35
+accepted events, 35 reserved identities, zero dead ingestion or pending
+detection jobs and zero real events, with one resolved incident and accepted
+mock review. The combined Phase 6 plus Phase 7 workflow and both SQL gates
+also passed on a fresh disposable PostgreSQL instance. No genuine model
+call or new load benchmark occurred.
+
+Screenshots: [command center](screenshots/phase7/demo-command-desktop.png),
+[topology](screenshots/phase7/live-topology-desktop.png),
+[evaluation](screenshots/phase7/demo-evaluation-desktop.png),
+[review](screenshots/phase7/live-review-desktop.png),
+[mobile](screenshots/phase7/demo-command-mobile.png).
+See [deployment instructions](DEPLOYMENT.md) for the reproducible browser
+test and simulator SQL gate. Hosted Phase 7 Docker, CI and static deployment
+remain pending; optional private TLS and production scale remain unverified.

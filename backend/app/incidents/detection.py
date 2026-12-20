@@ -15,6 +15,8 @@ def signal(payload):
         if payload["duration_ms"] >= 1000:
             return ("slow_trace", "Slow request span", 2)
     if kind == "metric":
+        if payload["name"] == "memory.used" and payload["unit"] == "percent" and payload["value"] >= 90:
+            return ("memory_pressure", "High memory utilization", 3)
         if payload["name"] == "disk.used" and payload["unit"] == "percent" and payload["value"] >= 90:
             return ("disk_pressure", "High disk utilization", 3)
         if payload["name"] == "http.probe.duration" and payload["unit"] == "ms" and payload["value"] >= 1000:

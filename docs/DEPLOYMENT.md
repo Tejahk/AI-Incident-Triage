@@ -4,8 +4,8 @@ Two deliberately separate deployment targets:
 
 | Target | Exposure | Inference/data | Status |
 | --- | --- | --- | --- |
-| Private single-node application | Loopback, SSH tunnel or trusted private network | Authenticated telemetry, incident workflows and configured AI | Development runtime verified; Phase 6 Compose and TLS startup still require hosted verification |
-| Public portfolio | Static GitHub Pages, if eligible for free use | A recorded, sanitized simulated smoke snapshot; no credentials, backend or model calls | Built and browser-verified locally; publication pending |
+| Private single-node application | Loopback, SSH tunnel or trusted private network | Authenticated telemetry, incident workflows and configured AI | Phase 6 hosted Docker smoke passed; Phase 7 hosted verification and optional private TLS pending |
+| Public portfolio | Static GitHub Pages, if eligible for free use | Interactive deterministic simulated session; no credentials, backend or model calls | Phase 6 published; Phase 7 locally built, updated publication pending |
 
 Do not publish the privileged live application to the open internet. No cloud
 account, paid instance, managed database or billing-enabled AI is required for
@@ -23,12 +23,16 @@ python -m http.server 8090 --bind 127.0.0.1 --directory frontend/dist-demo
 ```
 
 Open http://127.0.0.1:8090 and stop the server with Ctrl+C. This builds the
-separate static entry, not the live application. It reads only the committed
-`frontend/demo/snapshot.json`, an actual sanitized automated mock-workflow
-capture. The read-only demo makes no API/model requests; evidence links are
-local anchors. The recorded acceptance is an automated review fixture, not
-independent human validation. It does not contain tokens, real telemetry, or
-model keys.
+separate static entry, not the live application. Phase 7 uses the shared product
+workspace with an in-memory deterministic adapter and committed synthetic
+scenario templates. Start, replay, reset, inspection, mock analysis and review
+are session-only; reload clears changes. Historical evaluation and benchmark
+reports are packaged locally. The previous sanitized Phase 6 smoke snapshot
+remains archived, not a live API. The demo has no credentials or model keys.
+Phase 6 Pages deployment confirmed:
+[Public demo](https://tejahk.github.io/AI-Incident-Triage/)
+([deployment run 50661291497](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50661291497)).
+Phase 7 must be published separately before the hosted URL is updated.
 
 To publish only the static artifact:
 
@@ -211,3 +215,14 @@ on an isolated stack, build/serve the static demo on port 8090, install
 Playwright 1.62.0 and Chromium, then
 `python scripts/capture_smoke.py --env-file .env.smoke --confirm-disposable --output smoke-reports/screenshots`.
 The capture never sends credentials to the static demo.
+
+For Phase 7, on a fresh or Phase 6-smoke disposable mock-only stack, run:
+
+```sh
+python scripts/verify_phase7.py --env-file .env.smoke --confirm-disposable --output smoke-reports/phase7
+```
+
+The browser check generates only five live simulator runs (35 synthetic
+events); it refuses remote targets. Do not run this against shared/private
+production records. Reconcile with the simulator-specific SQL gate in
+`deploy/simulator-reconcile.sql`, then remove only the disposable project.

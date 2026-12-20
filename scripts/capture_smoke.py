@@ -1,5 +1,6 @@
 """Capture isolated simulated smoke UI and static demo; requires Playwright Chromium."""
 import argparse
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -35,7 +36,6 @@ def main():
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(live_address+"/") or route.request.url.startswith(demo_address+"/") else route.abort())
                 page.goto(live_address)
                 page.get_by_text("Connected", exact=True).wait_for()
-                page.get_by_role("button", name="Incidents", exact=True).click()
                 page.get_by_label("Operator token").fill(token)
                 page.get_by_role("button", name="Sign in", exact=True).click()
                 incident = page.get_by_role("button", name="#1 Trace anomaly")
@@ -68,9 +68,14 @@ def main():
 
                 demo.route("**/*", static_only)
                 demo.goto(demo_address)
-                demo.get_by_text("SIMULATED DATA · READ ONLY", exact=True).wait_for()
+                demo.get_by_text("DETERMINISTIC DEMO", exact=True).wait_for()
+                demo.get_by_role("button", name="View incident", exact=True).click()
+                demo.get_by_role("button", name="Open analysis").click()
+                demo.get_by_role("button", name="Request analysis").click()
                 demo.get_by_text("MOCK RESPONSE · NO MODEL INFERENCE", exact=True).wait_for()
-                demo.get_by_role("link", name="Event #", exact=False).first.click()
+                demo.get_by_label("Review notes").fill("Deterministic demo browser check.")
+                demo.get_by_role("button", name="Accept analysis review").click()
+                demo.get_by_text("Deterministic demo browser check.", exact=False).wait_for()
                 if not demo.evaluate("document.documentElement.scrollWidth <= innerWidth") or unexpected or demo_errors:
                     raise RuntimeError("Static demo layout, request or browser error")
                 demo.evaluate("window.scrollTo(0, 0)")
@@ -84,6 +89,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
+    except Exception as error:
         # Browser exceptions can include fill() arguments. Never print them.
-        raise SystemExit("Capture failed; inspect only the disposable environment.") from None
+        lines = [f.lineno for f in traceback.extract_tb(error.__traceback__) if f.filename == __file__]
+        raise SystemExit("Capture failed at lines " + str(lines) + "; inspect only the disposable environment.") from None

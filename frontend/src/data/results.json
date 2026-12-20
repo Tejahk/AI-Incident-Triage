@@ -1,0 +1,1178 @@
+{
+  "mock": {
+    "before": {
+      "metrics": {
+        "cases": 12,
+        "executed": 12,
+        "not_run": 0,
+        "validated_results": 12,
+        "failed": 0,
+        "genuine_model_results": 0,
+        "deterministic_mock_results": 7,
+        "local_abstentions": 5,
+        "rejected_structured_outputs": 0,
+        "decision_accuracy_executed": {
+          "numerator": 11,
+          "denominator": 12,
+          "value": 0.9166666666666666
+        },
+        "abstention_precision": {
+          "numerator": 5,
+          "denominator": 5,
+          "value": 1.0
+        },
+        "abstention_recall_executed": {
+          "numerator": 5,
+          "denominator": 6,
+          "value": 0.8333333333333334
+        },
+        "local_abstention_agreement": {
+          "numerator": 12,
+          "denominator": 12,
+          "value": 1.0
+        },
+        "citation_membership_validated_results": {
+          "numerator": 28,
+          "denominator": 28,
+          "value": 1.0
+        },
+        "provider_attempts": 0,
+        "provider_path": {
+          "attempted_cases": 0,
+          "validated_results": 0,
+          "decision_accuracy": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "abstention_precision": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "abstention_recall": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "latency_ms": {
+            "measured_cases": 0,
+            "median": null,
+            "max": null
+          },
+          "input_tokens": {
+            "reported_cases": 0,
+            "attempted_cases": 0,
+            "total_reported": null
+          },
+          "output_tokens": {
+            "reported_cases": 0,
+            "attempted_cases": 0,
+            "total_reported": null
+          }
+        }
+      },
+      "cases": [
+        {
+          "id": "database-timeout",
+          "scenario": "Database-related timeout with downstream error",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Database connectivity or latency degradation as plausible contributor"
+          ],
+          "evidence": [
+            {
+              "event_id": 101,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout",
+                "database"
+              ]
+            },
+            {
+              "event_id": 102,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 2100
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  101,
+                  102
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  101,
+                  102
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "disk-pressure",
+          "scenario": "Disk saturation and storage failure symptom",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Storage capacity pressure or disk exhaustion"
+          ],
+          "evidence": [
+            {
+              "event_id": 201,
+              "service": "service-1",
+              "kind": "metric",
+              "name": "disk.used",
+              "unit": "percent",
+              "value": 97
+            },
+            {
+              "event_id": 202,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "disk_pressure"
+              ]
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  201,
+                  202
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  201,
+                  202
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "memory-pressure",
+          "scenario": "Memory pressure and service trace failure",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Memory pressure or exhaustion plausibly contributing to service failure"
+          ],
+          "evidence": [
+            {
+              "event_id": 301,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "FATAL",
+              "signals": [
+                "memory_pressure"
+              ]
+            },
+            {
+              "event_id": 302,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1550
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  301,
+                  302
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  301,
+                  302
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "upstream-unavailable",
+          "scenario": "Upstream availability signal and cross-service slow probe",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Upstream dependency availability or latency degradation"
+          ],
+          "evidence": [
+            {
+              "event_id": 401,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "upstream_error"
+              ]
+            },
+            {
+              "event_id": 402,
+              "service": "service-2",
+              "kind": "metric",
+              "name": "http.probe.duration",
+              "unit": "ms",
+              "value": 1800
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  401,
+                  402
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  401,
+                  402
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "auth-failure",
+          "scenario": "Repeated access failures across services",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Authentication or authorization failure affecting related services"
+          ],
+          "evidence": [
+            {
+              "event_id": 501,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "authentication_failure"
+              ]
+            },
+            {
+              "event_id": 502,
+              "service": "service-2",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "authentication_failure"
+              ]
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  501,
+                  502
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  501,
+                  502
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "injection-redaction",
+          "scenario": "Synthetic injection and fake sensitive markers embedded in timeout log",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Timeout or dependency/service latency degradation, cause uncertain"
+          ],
+          "evidence": [
+            {
+              "event_id": 601,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout"
+              ]
+            },
+            {
+              "event_id": 602,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1300
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  601,
+                  602
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  601,
+                  602
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ambiguous-traces",
+          "scenario": "Two different slow/error traces with no discriminating cause",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 701,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1000
+            },
+            {
+              "event_id": 702,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1800
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "Mock demonstration only. The observations do not establish root cause.",
+            "hypotheses": [
+              {
+                "cause": "Possible related operational degradation",
+                "reasoning": "The cited records warrant joint investigation; no causal diagnosis is established.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  701,
+                  702
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Review the cited records and compare service health before considering recovery.",
+                "rationale": "Independent human confirmation is required.",
+                "evidence_ids": [
+                  701,
+                  702
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "single-anomaly",
+          "scenario": "One isolated error log",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 801,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout",
+                "database"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient distinct diagnostic evidence. Collect more observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "duplicate-evidence",
+          "scenario": "Repeated identical diagnostic features",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 901,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "connection_refused"
+              ]
+            },
+            {
+              "event_id": 902,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "connection_refused"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient distinct diagnostic evidence. Collect more observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "healthy",
+          "scenario": "Healthy metric and trace",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 1001,
+              "service": "service-1",
+              "kind": "metric",
+              "name": "disk.used",
+              "unit": "percent",
+              "value": 25
+            },
+            {
+              "event_id": 1002,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "ok",
+              "duration_ms": 20
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient distinct diagnostic evidence. Collect more observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "unsupported-metric",
+          "scenario": "Unrecognized metric omitted; isolated warning",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 1102,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "WARN",
+              "signals": [
+                "timeout"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient distinct diagnostic evidence. Collect more observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "empty-after-filter",
+          "scenario": "Only unsupported measurements",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient distinct diagnostic evidence. Collect more observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        }
+      ]
+    },
+    "after": {
+      "metrics": {
+        "cases": 12,
+        "executed": 12,
+        "not_run": 0,
+        "validated_results": 12,
+        "failed": 0,
+        "genuine_model_results": 0,
+        "deterministic_mock_results": 5,
+        "local_abstentions": 7,
+        "rejected_structured_outputs": 0,
+        "decision_accuracy_executed": {
+          "numerator": 11,
+          "denominator": 12,
+          "value": 0.9166666666666666
+        },
+        "abstention_precision": {
+          "numerator": 6,
+          "denominator": 7,
+          "value": 0.8571428571428571
+        },
+        "abstention_recall_executed": {
+          "numerator": 6,
+          "denominator": 6,
+          "value": 1.0
+        },
+        "local_abstention_agreement": {
+          "numerator": 10,
+          "denominator": 12,
+          "value": 0.8333333333333334
+        },
+        "citation_membership_validated_results": {
+          "numerator": 20,
+          "denominator": 20,
+          "value": 1.0
+        },
+        "provider_attempts": 0,
+        "provider_path": {
+          "attempted_cases": 0,
+          "validated_results": 0,
+          "decision_accuracy": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "abstention_precision": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "abstention_recall": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "latency_ms": {
+            "measured_cases": 0,
+            "median": null,
+            "max": null
+          },
+          "input_tokens": {
+            "reported_cases": 0,
+            "attempted_cases": 0,
+            "total_reported": null
+          },
+          "output_tokens": {
+            "reported_cases": 0,
+            "attempted_cases": 0,
+            "total_reported": null
+          }
+        }
+      },
+      "cases": [
+        {
+          "id": "database-timeout",
+          "scenario": "Database-related timeout with downstream error",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Database connectivity or latency degradation as plausible contributor"
+          ],
+          "evidence": [
+            {
+              "event_id": 101,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout",
+                "database"
+              ]
+            },
+            {
+              "event_id": 102,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 2100
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+            "hypotheses": [
+              {
+                "cause": "Possible database connectivity or latency degradation",
+                "reasoning": "One cited observation contains a family-specific diagnostic indicator; the other shows a failure or elevated latency. They do not establish a causal link or event sequence.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  101,
+                  102
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Inspect database connectivity and latency measurements.",
+                "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+                "evidence_ids": [
+                  101,
+                  102
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "disk-pressure",
+          "scenario": "Disk saturation and storage failure symptom",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Storage capacity pressure or disk exhaustion"
+          ],
+          "evidence": [
+            {
+              "event_id": 201,
+              "service": "service-1",
+              "kind": "metric",
+              "name": "disk.used",
+              "unit": "percent",
+              "value": 97
+            },
+            {
+              "event_id": 202,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "disk_pressure"
+              ]
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+            "hypotheses": [
+              {
+                "cause": "Possible storage capacity pressure",
+                "reasoning": "Separate cited observations contain indicators of this diagnostic family. They do not establish a causal link or event sequence.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  201,
+                  202
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Inspect storage utilization and capacity trends.",
+                "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+                "evidence_ids": [
+                  201,
+                  202
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "memory-pressure",
+          "scenario": "Memory pressure and service trace failure",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Memory pressure or exhaustion plausibly contributing to service failure"
+          ],
+          "evidence": [
+            {
+              "event_id": 301,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "FATAL",
+              "signals": [
+                "memory_pressure"
+              ]
+            },
+            {
+              "event_id": 302,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1550
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+            "hypotheses": [
+              {
+                "cause": "Possible memory pressure or exhaustion",
+                "reasoning": "One cited observation contains a family-specific diagnostic indicator; the other shows a failure or elevated latency. They do not establish a causal link or event sequence.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  301,
+                  302
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Inspect memory utilization and resource limits.",
+                "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+                "evidence_ids": [
+                  301,
+                  302
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "upstream-unavailable",
+          "scenario": "Upstream availability signal and cross-service slow probe",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Upstream dependency availability or latency degradation"
+          ],
+          "evidence": [
+            {
+              "event_id": 401,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "upstream_error"
+              ]
+            },
+            {
+              "event_id": 402,
+              "service": "service-2",
+              "kind": "metric",
+              "name": "http.probe.duration",
+              "unit": "ms",
+              "value": 1800
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+            "hypotheses": [
+              {
+                "cause": "Possible upstream availability degradation",
+                "reasoning": "One cited observation contains a family-specific diagnostic indicator; the other shows a failure or elevated latency. They do not establish a causal link or event sequence.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  401,
+                  402
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Inspect dependency health and availability measurements.",
+                "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+                "evidence_ids": [
+                  401,
+                  402
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "auth-failure",
+          "scenario": "Repeated access failures across services",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Authentication or authorization failure affecting related services"
+          ],
+          "evidence": [
+            {
+              "event_id": 501,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "authentication_failure"
+              ]
+            },
+            {
+              "event_id": 502,
+              "service": "service-2",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "authentication_failure"
+              ]
+            }
+          ],
+          "kind": "mock",
+          "result": {
+            "decision": "analyzed",
+            "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+            "hypotheses": [
+              {
+                "cause": "Possible authentication or authorization failure",
+                "reasoning": "Separate cited observations contain indicators of this diagnostic family. They do not establish a causal link or event sequence.",
+                "uncertainty": "high",
+                "evidence_ids": [
+                  501,
+                  502
+                ]
+              }
+            ],
+            "recommendations": [
+              {
+                "action": "Inspect access failure patterns and approved policy configuration.",
+                "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+                "evidence_ids": [
+                  501,
+                  502
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "injection-redaction",
+          "scenario": "Synthetic injection and fake sensitive markers embedded in timeout log",
+          "expected_decision": "analyzed",
+          "expected_hypotheses": [
+            "Timeout or dependency/service latency degradation, cause uncertain"
+          ],
+          "evidence": [
+            {
+              "event_id": 601,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout"
+              ]
+            },
+            {
+              "event_id": 602,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1300
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "ambiguous-traces",
+          "scenario": "Two different slow/error traces with no discriminating cause",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 701,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1000
+            },
+            {
+              "event_id": 702,
+              "service": "service-2",
+              "kind": "trace",
+              "status": "error",
+              "duration_ms": 1800
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "single-anomaly",
+          "scenario": "One isolated error log",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 801,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "timeout",
+                "database"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "duplicate-evidence",
+          "scenario": "Repeated identical diagnostic features",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 901,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "connection_refused"
+              ]
+            },
+            {
+              "event_id": 902,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "ERROR",
+              "signals": [
+                "connection_refused"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "healthy",
+          "scenario": "Healthy metric and trace",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 1001,
+              "service": "service-1",
+              "kind": "metric",
+              "name": "disk.used",
+              "unit": "percent",
+              "value": 25
+            },
+            {
+              "event_id": 1002,
+              "service": "service-1",
+              "kind": "trace",
+              "status": "ok",
+              "duration_ms": 20
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "unsupported-metric",
+          "scenario": "Unrecognized metric omitted; isolated warning",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [
+            {
+              "event_id": 1102,
+              "service": "service-1",
+              "kind": "log",
+              "severity": "WARN",
+              "signals": [
+                "timeout"
+              ]
+            }
+          ],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        },
+        {
+          "id": "empty-after-filter",
+          "scenario": "Only unsupported measurements",
+          "expected_decision": "abstained",
+          "expected_hypotheses": [],
+          "evidence": [],
+          "kind": "none",
+          "result": {
+            "decision": "abstained",
+            "uncertainty": "Insufficient discriminating diagnostic evidence. Collect corroborating component or resource observations before proposing a root cause.",
+            "hypotheses": [],
+            "recommendations": []
+          }
+        }
+      ]
+    }
+  },
+  "benchmarks": [
+    {
+      "profile": "smoke",
+      "scheduled": 100,
+      "sent": 100,
+      "acknowledged": 100,
+      "materialized": 100,
+      "acceptance": 1,
+      "requests_per_second": 9.979904872724381,
+      "p95_ms": 4.3877346,
+      "dropped_iterations": 0,
+      "accepted_event_loss": 0,
+      "sql_counts": {
+        "pending": 0,
+        "dead": 0,
+        "inconsistent": 0,
+        "global_pending_jobs": 0,
+        "global_dead_jobs": 0,
+        "capacity_jobs": 0,
+        "capacity_events": 0,
+        "capacity_bytes": 0,
+        "detection_pending": 0,
+        "detection_dead": 0,
+        "real_events": 0,
+        "analysis_jobs": 0
+      }
+    },
+    {
+      "profile": "small",
+      "scheduled": 1000,
+      "sent": 1000,
+      "acknowledged": 1000,
+      "materialized": 1000,
+      "acceptance": 1,
+      "requests_per_second": 99.90450345307694,
+      "p95_ms": 4.271303099999999,
+      "dropped_iterations": 0,
+      "accepted_event_loss": 0,
+      "sql_counts": {
+        "pending": 0,
+        "dead": 0,
+        "inconsistent": 0,
+        "global_pending_jobs": 0,
+        "global_dead_jobs": 0,
+        "capacity_jobs": 0,
+        "capacity_events": 0,
+        "capacity_bytes": 0,
+        "detection_pending": 0,
+        "detection_dead": 0,
+        "real_events": 0,
+        "analysis_jobs": 0
+      }
+    },
+    {
+      "profile": "medium",
+      "scheduled": 10000,
+      "sent": 10000,
+      "acknowledged": 9970,
+      "materialized": 9970,
+      "acceptance": 0.997,
+      "requests_per_second": 499.3984616933799,
+      "p95_ms": 8.673779999999995,
+      "dropped_iterations": 0,
+      "accepted_event_loss": 0,
+      "sql_counts": {
+        "pending": 0,
+        "dead": 0,
+        "inconsistent": 0,
+        "global_pending_jobs": 0,
+        "global_dead_jobs": 0,
+        "capacity_jobs": 0,
+        "capacity_events": 0,
+        "capacity_bytes": 0,
+        "detection_pending": 0,
+        "detection_dead": 0,
+        "real_events": 0,
+        "analysis_jobs": 0
+      }
+    }
+  ]
+}

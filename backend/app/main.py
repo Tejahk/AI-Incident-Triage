@@ -10,6 +10,7 @@ from app.api.health import router as health_router
 from app.api.telemetry import router as telemetry_router
 from app.api.operations import router as operations_router
 from app.api.analysis import router as analysis_router
+from app.api.simulation import router as simulation_router
 
 
 @asynccontextmanager
@@ -38,7 +39,7 @@ class PrivateApiResponses:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Incident Triage API", version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title="Incident Triage API", version="0.7.0", lifespan=lifespan)
     app.add_middleware(PrivateApiResponses)
     app.state.ingest_inflight = 0
     app.state.ops_inflight = 0
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(telemetry_router)
     app.include_router(operations_router)
     app.include_router(analysis_router)
+    app.include_router(simulation_router)
 
     return app
 

@@ -16,53 +16,59 @@ class QueueFull(Exception):
     pass
 
 
+def rate_admit(conn, settings, origin):
+    row = conn.execute("""
+        INSERT INTO ingestion_rate (origin, window_start, requests)
+        VALUES (%s, date_trunc('second', clock_timestamp()), 1)
+        ON CONFLICT (origin) DO UPDATE SET
+          requests=CASE WHEN ingestion_rate.window_start<excluded.window_start
+                        THEN 1 ELSE ingestion_rate.requests+1 END,
+          window_start=greatest(ingestion_rate.window_start, excluded.window_start)
+        WHERE ingestion_rate.window_start<excluded.window_start
+           OR ingestion_rate.requests<%s
+        RETURNING requests
+        """, (origin, settings.ingest_rate_per_second)).fetchone()
+    if not row:
+        raise RateLimited
+
+
 def rate_limit(settings, origin):
-    # Fixed one-second windows, shared across replicas and both ingestion paths.
+    # One atomic UPSERT; release the shared rate-row lock immediately.
     with pooled(settings) as conn:
-        # A single atomic UPSERT does not need a separate BEGIN/COMMIT trip.
-        # Autocommit releases the shared rate-row lock as the statement finishes.
-        # Restore the pooled connection's transactional default even on failure.
         conn.autocommit = True
         try:
-            row = conn.execute("""
-            INSERT INTO ingestion_rate (origin, window_start, requests)
-            VALUES (%s, date_trunc('second', clock_timestamp()), 1)
-            ON CONFLICT (origin) DO UPDATE SET
-              requests=CASE WHEN ingestion_rate.window_start<excluded.window_start
-                            THEN 1 ELSE ingestion_rate.requests+1 END,
-              window_start=greatest(ingestion_rate.window_start, excluded.window_start)
-            WHERE ingestion_rate.window_start<excluded.window_start
-               OR ingestion_rate.requests<%s
-            RETURNING requests
-            """, (origin, settings.ingest_rate_per_second)).fetchone()
+            rate_admit(conn, settings, origin)
         finally:
             conn.autocommit = False
-        if not row:
-            raise RateLimited
+
+
+def admission_rows(batch):
+    # Preserve the exact byte-budget calculation before acquiring the pool.
+    return [{**row, "byte_size": len(json.dumps(row, ensure_ascii=True).encode())}
+            for row in prepare(batch)]
+
+
+def admit_rows(conn, settings, origin, rows, job_id):
+    try:
+        return conn.execute("""
+            SELECT admit_telemetry_batch(%s,%s,%s,%s,%s,%s)
+        """, (origin, job_id, Jsonb(rows), settings.queue_max_jobs,
+              settings.queue_max_events, settings.queue_max_bytes)).fetchone()[0]
+    except psycopg.Error as exc:
+        if exc.sqlstate == "P1001":
+            raise QueueFull from None
+        if exc.sqlstate == "P1002":
+            raise EventConflict from None
+        raise
 
 
 def enqueue(settings, origin, batch):
-    rows = prepare(batch)
-    # Preserve the exact previous byte-budget calculation even for partially new batches.
-    rows_with_sizes = [
-        {**row, "byte_size": len(json.dumps(row, ensure_ascii=True).encode())}
-        for row in rows
-    ]
+    rows = admission_rows(batch)
     with pooled(settings) as conn:
-        # One server-side atomic statement: no client round trips while holding
-        # the shared capacity row; success is returned only after implicit commit.
+        # One committed statement on the collector path, unchanged semantics.
         conn.autocommit = True
         try:
-            result = conn.execute("""
-                SELECT admit_telemetry_batch(%s,%s,%s,%s,%s,%s)
-            """, (origin, uuid4(), Jsonb(rows_with_sizes), settings.queue_max_jobs,
-                  settings.queue_max_events, settings.queue_max_bytes)).fetchone()[0]
-        except psycopg.Error as exc:
-            if exc.sqlstate == "P1001":
-                raise QueueFull from None
-            if exc.sqlstate == "P1002":
-                raise EventConflict from None
-            raise
+            result = admit_rows(conn, settings, origin, rows, uuid4())
         finally:
             conn.autocommit = False
     return {"origin": origin, "queued": result["queued"],

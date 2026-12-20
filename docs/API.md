@@ -68,6 +68,9 @@ investigation and authorized replay. Do not discard accepted events. Retry
 | Method and path | Parameters / body |
 | --- | --- |
 | GET /api/ops/session | Returns credential-derived origin |
+| GET /api/ops/audit | Latest bounded scoped workflow/review actions (limit 1-100, default 50) |
+| GET /api/ops/simulations | Latest 20 simulated operator runs; job and incident state |
+| POST /api/ops/simulate | Simulated operator only; start/replay/reset, see below |
 | GET /api/ops/summary | Incident counts, last 24h telemetry, detection pending/dead |
 | GET /api/ops/telemetry | kind, source, q (literal substring), trace_id |
 | GET /api/ops/incidents | severity, status |
@@ -106,3 +109,33 @@ change incident state. Real and simulated incident/analysis IDs remain
 origin-isolated. The full bounded protocol is exercised by
 [scripts/smoke_workflow.py](../scripts/smoke_workflow.py) on disposable
 mock-only deployments.
+
+
+## Scenario simulator (Phase 7)
+
+Requires the **simulated operator** bearer credential. Real operators receive
+403, collector or invalid credentials 401. No request can specify an origin,
+custom payload or raw telemetry. The only accepted schemas are:
+
+```json
+{"action":"start","scenario":"db_timeout","request_id":"a5f92c00-68bb-4103-8fa2-ac4b67e9b081"}
+```
+
+Scenario choices: `db_timeout`, `memory_pressure`, `service_cascade`.
+Replay requires `action: replay`, an existing `run_id` and a fresh UUID
+`request_id`. Reset requires `action: reset` and an existing `run_id`.
+Each start/replay admits seven server-generated correlated observations
+(maximum 12 enforced) and returns 202 after the atomic durable transaction.
+Repeat an identical request ID to recover an uncertain response; conflicting
+reuse returns 409. Reset is idempotent (200), records the selected run's
+reset timestamp, and does not cancel queued jobs, delete accepted events,
+resolve incidents or erase reviews. Missing run: 404.
+
+The receipt/list includes run UUID, scenario, trace ID, queue job ID,
+event count, replay parent, creation/reset timestamp, job state and nullable
+incident ID. Poll the list or use normal telemetry/incident endpoints.
+Maximum 2 KiB uncompressed JSON, five-second body deadline, six new runs per
+minute and 12 mutation attempts per fixed one-second window across replicas;
+normal simulated ingestion rate and durable capacity limits also apply.
+429/503 are explicit retryable overload outcomes. No accepted record is
+discarded during reset or replay.

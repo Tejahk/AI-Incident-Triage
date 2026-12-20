@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Activity, Database, RefreshCw, Server, ShieldCheck, ListChecks, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Database, RefreshCw, Server } from 'lucide-react';
 import { fetchHealth, initialHealth } from './health';
 import type { Health } from './health';
-import Operations from './Operations';
+import ProductWorkspace from './workspace/ProductWorkspace';
+import { boundedClient, request } from './operationsApi';
+import type { Origin, OpsClient } from './workspace/types';
+import type { FormEvent } from 'react';
 
 function Status({ value }: { value: string }) {
   const tone = value === 'Available' || value === 'Connected'
@@ -11,7 +14,19 @@ function Status({ value }: { value: string }) {
 }
 
 export default function App() {
-  const [view, setView] = useState<'health' | 'incidents' | 'telemetry'>('health');
+  const [credential, setCredential] = useState('');
+  const [session, setSession] = useState<{token:string;origin:Origin}|null>(null);
+  const [error, setError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const client=useMemo<OpsClient|null>(()=>session?boundedClient(session.token):null,[session]);
+  async function signIn(e:FormEvent) {
+    e.preventDefault();setSigningIn(true);setError('');
+    try {
+      const {origin}=await request<{origin:Origin}>(credential,'/session',{signal:AbortSignal.timeout(8000)});
+      if(origin!=='real'&&origin!=='simulated')throw new Error('Invalid session response');
+      setSession({token:credential,origin});setCredential('');
+    } catch(e){setError(e instanceof Error?e.message:'Sign-in failed');} finally {setSigningIn(false);}
+  }
   const [health, setHealth] = useState<Health>(initialHealth);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -34,24 +49,9 @@ export default function App() {
     };
   }, [attempt]);
 
-  return (
-    <div className="workspace">
-      <a className="skip-link" href="#main">Skip to content</a>
-      <aside className="sidebar">
-        <div className="brand"><ShieldCheck size={23} aria-hidden="true" /><span>Incident Triage</span></div>
-        <nav aria-label="Workspace">
-          <button className={view === 'health' ? 'nav-active' : 'nav-item'} aria-current={view === 'health' ? 'page' : undefined} onClick={() => setView('health')}><Activity size={18} aria-hidden="true" />System health</button>
-          <button className={view === 'incidents' ? 'nav-active' : 'nav-item'} aria-current={view === 'incidents' ? 'page' : undefined} onClick={() => setView('incidents')}><ListChecks size={18} aria-hidden="true" />Incidents</button>
-          <button className={view === 'telemetry' ? 'nav-active' : 'nav-item'} aria-current={view === 'telemetry' ? 'page' : undefined} onClick={() => setView('telemetry')}><Search size={18} aria-hidden="true" />Telemetry</button>
-        </nav>
-        <div className="sidebar-footer">Incident operations</div>
-      </aside>
-      <main id="main" tabIndex={-1}>
-        <header className="topbar">Operations <span aria-hidden="true">/</span> {view === 'health' ? 'System health' : view === 'incidents' ? 'Incidents' : 'Telemetry'}</header>
-        {view === 'health' ? <section className="content" aria-labelledby="page-title">
-          <div className="page-heading">
+  const healthPanel=<section className="health-checks">          <div className="page-heading">
             <div>
-              <h1 id="page-title">System health</h1>
+              <h2>System health</h2>
               <p>Verify API availability and PostgreSQL connectivity.</p>
             </div>
             <button disabled={busy} onClick={() => { setBusy(true); setAttempt(n => n + 1); }}>
@@ -67,8 +67,7 @@ export default function App() {
             <div className="panel-footer">{checkedAt ? <>Last checked: <time dateTime={checkedAt.toISOString()}>{checkedAt.toLocaleTimeString()}</time></> : 'Waiting for initial health response'}</div>
           </div>
           <p className="scope-note">Rule-based detection and evidence-grounded analysis are available when configured.</p>
-        </section> : <Operations view={view} />}
-      </main>
-    </div>
-  );
+</section>;
+  const access=<form className="panel login" onSubmit={signIn}><h2>Operator access</h2><label>Operator token<input type="password" autoComplete="off" required value={credential} onChange={e=>setCredential(e.target.value)}/></label><button disabled={signingIn}>{signingIn?'Signing in…':'Sign in'}</button>{error&&<p role="alert">{error}</p>}</form>;
+  return <ProductWorkspace key={session?.origin??"signed-out"} client={client} origin={session?.origin??null} access={access} health={healthPanel} signOut={()=>setSession(null)}/>;
 }

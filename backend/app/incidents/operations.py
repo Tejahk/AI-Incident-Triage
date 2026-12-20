@@ -148,3 +148,22 @@ def summary(cfg,origin):
             FROM detection_jobs j JOIN telemetry_events t ON t.id=j.event_pk WHERE t.origin=%s
         """,(origin,)).fetchone()
         return {"origin":origin,"incidents":counts,"telemetry_last_24h":{r["kind"]:r["count"] for r in telemetry},"detection":detection}
+
+
+def audit_history(cfg, origin, limit):
+    """Latest bounded human/workflow/review actions; evidence is on the separate timeline."""
+    with pooled(cfg, namespace="operations") as conn, conn.cursor(row_factory=dict_row) as cur:
+        rows = cur.execute("""
+            SELECT * FROM (
+                (SELECT 'workflow-'||id AS id,incident_id,action,actor,recorded_at,details
+                 FROM incident_timeline WHERE origin=%s AND event_pk IS NULL
+                 ORDER BY recorded_at DESC,id DESC LIMIT %s)
+                UNION ALL
+                (SELECT 'review-'||id AS id,incident_id,'analysis_'||review_status AS action,
+                    reviewer AS actor,reviewed_at AS recorded_at,
+                    jsonb_build_object('analysis_id',id,'notes',review_notes) AS details
+                 FROM incident_analyses WHERE origin=%s AND reviewed_at IS NOT NULL
+                 ORDER BY reviewed_at DESC,id DESC LIMIT %s)
+            ) audit ORDER BY recorded_at DESC,id DESC LIMIT %s
+        """, (origin,limit,origin,limit,limit)).fetchall()
+        return {"items": rows}

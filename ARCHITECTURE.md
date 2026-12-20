@@ -13,7 +13,7 @@ flowchart LR
     D[Incident detector] <--> P
     M[Analysis worker] <--> P
     M -->|Optional minimized evidence| L[Configured model provider]
-    S[Read-only static demo] -->|Recorded synthetic snapshot only| B[Public browser]
+    S[Static interactive demo] -->|Local deterministic adapter and archived reports| B[Public browser]
 ```
 
 The optional TLS edge belongs to the trusted private network; public
@@ -211,3 +211,29 @@ human review supplies supported root-cause, citation, hallucination and
 recommendation-safety metrics with denominators. It never alters incident review
 or executes recovery. The targeted command guard is heuristic, not a substitute
 for human review.
+
+
+## Phase 7 shared workspace and simulator
+
+```mermaid
+flowchart LR
+  OP[Simulated operator] -->|Bounded start or replay| API[Simulation API]
+  API -->|Atomic run + admission| PG[(PostgreSQL durable queue)]
+  PG --> WORK[Ingestion worker]
+  WORK --> DET[Incident detector]
+  DET --> INC[Evidence-linked incident]
+  INC --> AI[Configured analysis + review]
+  OP -->|Reset selected run| META[Run lifecycle metadata only]
+  UI[Shared React workspace] -->|Authenticated client| API
+  DEMO[Static demo entry] -->|In-memory adapter| UI
+```
+
+Migration 007 adds simulated-only run metadata, a shared mutation rate
+counter, audit indexes and memory-utilization candidate detection. No raw
+telemetry, incidents or reviews are deleted. The browser view reads actual
+origin-scoped records. The graph's dashed links are reference relationships,
+not discovered dependencies; sampled signals and shared trace co-occurrence
+are evidence-derived, not proof of causation. Public static assets use the
+same React workflow with ephemeral synthetic state and deterministic mock
+analysis. The export script copies archived sanitized mock and CI benchmark
+reports; genuine Gemini aggregates remain explicitly operator-reported.

@@ -765,3 +765,72 @@ or universal model/throughput claim.
   available without billing, enable GitHub Actions source and trigger
   Publish static portfolio demo, then verify the actual HTTPS URL. Optional
   private-host TLS/backup-restore drill remains separate and unverified.
+
+## Phase 7: interactive observability product (2026-12-21)
+
+**Status:** Explicitly approved; implemented and locally verified for the
+documented simulated scope. Hosted Phase 7 checks and publication pending.
+
+- Resumed clean main at `e2e1ff3390f00f2f89151a97519b8d87bcfcf098`. Verified
+  Phase 6 hosted [Foundation checks](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50660651187),
+  [Deployment smoke](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50660875052)
+  and [Pages publication](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50661291497)
+  completed successfully for that exact commit. The deployment job reports
+  https://tejahk.github.io/AI-Incident-Triage/; it is the Phase 6 deployment
+  until the updated Phase 7 artifact is published. Optional private TLS remains
+  unverified.
+- Migration 007 adds simulated-only lifecycle records, bounded shared mutation
+  rate and audit indexes. Three fixed scenarios produce seven correlated
+  logs/metrics/traces each via existing durable admission, workers and
+  detector. Start/replay require idempotency UUIDs. Reset marks only the
+  selected run; it cannot discard queued or persisted telemetry, change
+  incident state or erase reviews. All mutation attempts are separately
+  rate-limited; new admissions are limited to six runs/minute and existing
+  simulated ingestion rate/capacity gates. 2 KiB body and five-second input
+  deadline. Real/collector token rejection and origin isolation regression
+  tested. Memory utilization detection and constrained evidence support added.
+- Shared dark React workspace with authenticated actual records or credential-free
+  deterministic demo adapter: Command Center, Live Telemetry, Service Topology,
+  AI Evaluation & Benchmarks, Audit History. Keyboard/drag pan, zoom, service
+  selection, sample-derived signal state and linked evidence. Configured
+  reference lines and observed shared-trace correlations are distinct; no
+  discovered dependency/causal ordering or live liveness is asserted. UI
+  requests limited to two concurrent authenticated operations per session.
+- Evaluation views use archived deterministic mock reports and labeled
+  operator-reported Gemini results. Display before/after agreement, abstention
+  precision/recall and citation membership; identified case details and
+  non-independent AI-assisted semantic grading. Genuine corpus case output
+  and latency distributions unavailable; 3,656 ms is a separate prior
+  operator-reported inference. Historical medium result 499.40 requests/s,
+  8.67 ms p95 and 99.7% acceptance retains its measured CI scope; not live
+  metrics or production capacity. No new genuine provider calls, paid
+  infrastructure or load benchmarks.
+- Public Pages static build shares the interface; state is ephemeral,
+  synthetic and deterministic. No credentials, backend calls, private
+  telemetry or model inference. Reload clears session changes. The Phase 6
+  recorded snapshot and historical results remain unchanged.
+- Local verification: 65/65 backend tests with disposable PostgreSQL including
+  migration 007, 15/15 frontend, 2/2 collector, 2/2 deployment helper, 14/14
+  Python benchmark harness, 5/5 Node scheduler tests (103 total). Both
+  production builds passed; archive/scenario export check passed. Local
+  Chromium/Playwright checks at 1440x900 and 400x689 exercised all three
+  scenarios, replay, reset, topology controls, incident workflow, mock
+  analysis/review, telemetry search, evaluation case and audit navigation.
+  No document overflow, page errors or unexpected demo network requests
+  during the successful four-view run. Actual screenshots are archived in
+  `docs/screenshots/phase7/`.
+- Separate fresh database browser run reconciled five admitted runs,
+  35 accepted/35 materialized/35 reserved simulated events, zero dead ingestion
+  jobs, zero remaining detection jobs, one resolved incident and accepted mock
+  review, zero real events. Combined regression then passed the original Phase 6
+  workflow and SQL gate, both viewport captures, all four Phase 7 browser
+  checks and the simulator-specific SQL gate (5 runs, 35/35/35 accepted,
+  reserved and persisted, 0 unfinished jobs). This is a bounded workflow
+  check, not throughput.
+  Docker Engine unavailable locally; use the updated manual free deployment
+  smoke workflow for hosted container verification.
+- Next: publish the verified main checkpoint via normal Git authentication
+  (direct HTTPS Git access in this environment fails certificate validation;
+  do not disable certificate checks), verify Foundation checks and
+  Deployment smoke, then run Publish static portfolio demo and verify updated
+  hosted interface. No new production capacity or accuracy claims.

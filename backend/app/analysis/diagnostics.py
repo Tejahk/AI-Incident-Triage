@@ -37,6 +37,8 @@ def families(row):
     if row["kind"] == "metric":
         if row.get("name") == "disk.used" and row.get("unit") == "percent" and row["value"] >= 90:
             return {"disk"}
+        if row.get("name") == "memory.used" and row.get("unit") == "percent" and row["value"] >= 90:
+            return {"memory"}
         return set()
     if row["kind"] != "log" or row["severity"] not in ("ERROR", "FATAL"):
         return set()

@@ -13,7 +13,7 @@ SIGNALS = {
     "upstream_error": r"\b(?:upstream|bad gateway|service unavailable)\b",
     "authentication_failure": r"\b(?:authentication failed|unauthorized|access denied)\b",
 }
-METRICS = {("disk.used", "percent"), ("http.probe.duration", "ms")}
+METRICS = {("memory.used", "percent"), ("disk.used", "percent"), ("http.probe.duration", "ms")}
 
 
 def snapshot(rows):

@@ -1,0 +1,41 @@
+{
+  "db_timeout": {
+    "title": "Database timeout",
+    "description": "Simulated database connectivity failure with degraded request spans.",
+    "events": [
+      {"kind":"log","source":"postgres-primary","severity":"ERROR","message":"Simulated PostgreSQL database connection timeout"},
+      {"kind":"trace","source":"postgres-primary","operation":"synthetic.query","status":"error","duration_ms":2400},
+      {"kind":"metric","source":"postgres-primary","name":"http.probe.duration","unit":"ms","value":2400},
+      {"kind":"trace","source":"auth-service","operation":"synthetic.auth","status":"ok","duration_ms":1350},
+      {"kind":"log","source":"auth-service","severity":"WARN","message":"Simulated slow dependency response"},
+      {"kind":"trace","source":"api-gateway","operation":"synthetic.request","status":"error","duration_ms":1900},
+      {"kind":"trace","source":"worker","operation":"synthetic.job","status":"ok","duration_ms":42}
+    ]
+  },
+  "memory_pressure": {
+    "title": "Memory pressure",
+    "description": "Simulated worker memory saturation, OOM indicator and slow/error spans.",
+    "events": [
+      {"kind":"metric","source":"worker","name":"memory.used","unit":"percent","value":96},
+      {"kind":"log","source":"worker","severity":"ERROR","message":"Simulated worker out of memory (OOM)"},
+      {"kind":"trace","source":"worker","operation":"synthetic.job","status":"error","duration_ms":1800},
+      {"kind":"trace","source":"api-gateway","operation":"synthetic.request","status":"ok","duration_ms":1250},
+      {"kind":"metric","source":"api-gateway","name":"http.probe.duration","unit":"ms","value":1250},
+      {"kind":"trace","source":"auth-service","operation":"synthetic.auth","status":"ok","duration_ms":65},
+      {"kind":"trace","source":"postgres-primary","operation":"synthetic.query","status":"ok","duration_ms":36}
+    ]
+  },
+  "service_cascade": {
+    "title": "Cascading service failure",
+    "description": "Simulated upstream availability errors across correlated service observations.",
+    "events": [
+      {"kind":"log","source":"api-gateway","severity":"ERROR","message":"Simulated upstream service unavailable (HTTP 503)"},
+      {"kind":"trace","source":"api-gateway","operation":"synthetic.request","status":"error","duration_ms":1700},
+      {"kind":"log","source":"auth-service","severity":"ERROR","message":"Simulated upstream service unavailable (HTTP 503)"},
+      {"kind":"trace","source":"auth-service","operation":"synthetic.auth","status":"error","duration_ms":1600},
+      {"kind":"trace","source":"worker","operation":"synthetic.job","status":"ok","duration_ms":1300},
+      {"kind":"metric","source":"worker","name":"http.probe.duration","unit":"ms","value":1300},
+      {"kind":"trace","source":"postgres-primary","operation":"synthetic.query","status":"ok","duration_ms":35}
+    ]
+  }
+}

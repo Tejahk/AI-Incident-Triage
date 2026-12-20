@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import ProductWorkspace from './workspace/ProductWorkspace';
+import { createDemoClient } from '../demo/demoClient';
+import { signalState } from './workspace/Topology';
+import type { Run } from './workspace/types';
+import type { Page, Event } from './workspace/Records';
+
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
+it('starts, idempotently retries, replays and resets only a selected demo run',async()=>{
+  const client=createDemoClient();
+  const post=(body:unknown)=>client<Run>('/simulate',{method:'POST',body:JSON.stringify(body)});
+  const run=await post({action:'start',scenario:'memory_pressure',request_id:'run-2'});
+  expect(await post({action:'start',scenario:'memory_pressure',request_id:'run-2'})).toEqual(run);
+  const replay=await post({action:'replay',run_id:run.id,request_id:'run-3'});
+  expect(replay.trace_id).not.toBe(run.trace_id);
+  const reset=await post({action:'reset',run_id:run.id});
+  expect(reset.reset_at).toBeTruthy();
+  const {items}=await client<{items:Run[]}>('/simulations');
+  expect(items.find(r=>r.id===replay.id)?.reset_at).toBeNull();
+  const rows=await client<Page<Event>>('/telemetry?limit=100&trace_id='+run.trace_id);
+  expect(rows.items).toHaveLength(7);
+  expect(signalState(rows.items.filter(e=>e.source==='worker'))).toBe('failed');
+  expect(signalState(rows.items.filter(e=>e.source==='api-gateway'))).toBe('degraded');
+  expect(signalState(rows.items.filter(e=>e.source==='postgres-primary'))).toBe('healthy');
+  expect(signalState([])).toBe('unknown');
+});
+it('uses the same command center, topology, evaluation, and human review locally without fetch',async()=>{
+  vi.spyOn(window,"scrollTo").mockImplementation(()=>{});
+  const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+  render(<ProductWorkspace client={createDemoClient()} origin="simulated" demo/>);
+  expect(await screen.findByText('DETERMINISTIC DEMO')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Scenario'),{target:{value:'service_cascade'}});
+  fireEvent.click(screen.getByRole('button',{name:'Start scenario'}));
+  await screen.findByRole('button',{name:/Cascading service failure/});
+  fireEvent.click(screen.getByRole('button',{name:'View topology'}));
+  const graph=await screen.findByRole('button',{name:/Auth Service/});
+  fireEvent.click(graph);
+  expect(graph).toHaveAttribute('aria-pressed','true');
+  fireEvent.click(screen.getByRole('button',{name:'Zoom in'}));
+  fireEvent.click(screen.getByRole('button',{name:'Zoom out'}));
+  fireEvent.click(screen.getByRole('button',{name:'Reset graph view'}));
+  fireEvent.click(await screen.findByRole('button',{name:/Open linked incident/}));
+  fireEvent.click(await screen.findByRole('button',{name:'Open analysis'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Request analysis'}));
+  expect(await screen.findByText('MOCK RESPONSE · NO MODEL INFERENCE')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Review notes'),{target:{value:'Demo only, verified evidence.'}});
+  fireEvent.click(screen.getByRole('button',{name:'Accept analysis review'}));
+  await screen.findByText('Demo only, verified evidence.',{exact:false});
+  fireEvent.click(screen.getByRole('button',{name:'Audit History'}));
+  expect(await screen.findByText('analysis accepted')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'AI Evaluation & Benchmarks'}));
+  expect(await screen.findByText('10/10')).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Deterministic mock'}));
+  fireEvent.change(screen.getByLabelText('Evaluation case'),{target:{value:'ambiguous-traces'}});
+  expect(await screen.findByText('After · abstained')).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it('real origin never requests simulation or exposes simulator controls',async()=>{
+  const calls:string[]=[];
+  const client=async<T,>(path:string):Promise<T>=>{calls.push(path);return {items:[],next_cursor:null,incidents:{open:0,in_progress:0,resolved:0,critical_active:0},telemetry_last_24h:{},detection:{pending:0,dead:0}} as T;};
+  render(<ProductWorkspace client={client} origin="real"/>);
+  await screen.findByText('REAL DATA');
+  expect(screen.queryByRole('button',{name:'Start scenario'})).toBeNull();
+  expect(calls.every(x=>!x.includes('simulat'))).toBe(true);
+});
+
+it('bounds actual authenticated browser operations and skips canceled queued reads',async()=>{
+  const {boundedClient}=await import('./operationsApi');
+  let active=0,peak=0;
+  const completions:(()=>void)[]=[];
+  const fetcher=vi.fn(async()=>{
+    active++;peak=Math.max(peak,active);
+    await new Promise<void>(resolve=>completions.push(resolve));
+    active--;
+    return {ok:true,json:async()=>({})};
+  });
+  vi.stubGlobal('fetch',fetcher);
+  const client=boundedClient('fixture');
+  const first=client('/summary'),second=client('/incidents');
+  const controller=new AbortController();
+  const third=client('/telemetry',{signal:controller.signal}).catch(()=>null);
+  const fourth=client('/audit');
+  controller.abort();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  completions.shift()!();completions.shift()!();
+  await Promise.all([first,second,third]);
+  await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(3));
+  completions.shift()!();await fourth;
+  expect(peak).toBe(2);
+});

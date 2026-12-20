@@ -52,6 +52,8 @@ jobs:
             sleep 1
           done
           python scripts/capture_smoke.py --env-file .env.smoke --confirm-disposable --output smoke-reports/screenshots
+          python scripts/verify_phase7.py --env-file .env.smoke --confirm-disposable --output smoke-reports/phase7
+          docker compose --env-file .env.smoke -f compose.yaml -f deploy/compose.private.yaml exec -T db psql -v ON_ERROR_STOP=1 -U triage -d triage < deploy/simulator-reconcile.sql
       - uses: actions/upload-artifact@v4
         if: success()
         with:

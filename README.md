@@ -5,14 +5,15 @@ and traces, durable ingestion, cross-service correlation, evidence-grounded
 AI assistance and human-reviewed incident workflows. Built with FastAPI,
 PostgreSQL 17, React/TypeScript, and Docker Compose.
 
-![Authenticated incident register with simulated records](docs/screenshots/live-incidents-desktop.png)
+![Phase 7 command center with simulated telemetry](docs/screenshots/phase7/demo-command-desktop.png)
 
 ### Portfolio and quick navigation
 
-- **Public-safe demo:** separate read-only static build from an actual sanitized
-  mock workflow; no backend, credentials or model calls. Follow the
+- **[Public portfolio demo](https://tejahk.github.io/AI-Incident-Triage/):**
+  the Phase 6 publication was confirmed on GitHub Pages. Phase 7 adds an
+  interactive, deterministic browser-only experience; its updated publication
+  is pending. No credentials, backend or model calls are needed. Follow the
   [free static demo instructions](docs/DEPLOYMENT.md#static-demo-lightweight-public-option).
-  Hosted publication is pending.
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
 - **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
@@ -22,6 +23,14 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
   [roadmap](ROADMAP.md).
 
 ### Verified scope
+
+Phase 7 brings together a scenario simulator, evidence-linked service topology,
+historical evaluation and benchmark comparisons, incident workflows, human
+review and audit history. The private simulator routes seven correlated
+synthetic records per scenario through the durable ingestion and detector
+pipeline. Start, replay and non-destructive reset are restricted to simulated
+operators. The public demo uses the same UI with local deterministic fixtures,
+not a live database or genuine model inference.
 
 The Phase 6 isolated HTTP smoke accepted and persisted 3/3 simulated
 observations, deduplicated all three replays, correlated one incident,
@@ -35,8 +44,27 @@ persisted (99.7%), 499.40 requests/s, 8.67 ms p95, no accepted-event loss
 in that bounded simulated INFO-log workload. Phase 5 model results and
 non-independent AI-assisted grading are operator-reported on a small constrained
 synthetic corpus. Neither establishes production capacity or universal
-accuracy/safety. The new Docker overlay, hosted publication and optional
-TLS startup remain to be verified. See the [full evidence](docs/VERIFICATION.md).
+accuracy/safety. Phase 6 hosted Docker smoke and static Pages deployment passed; optional
+private TLS startup and updated Phase 7 hosted verification remain pending. See the [full evidence](docs/VERIFICATION.md).
+
+### Explore the product
+
+| View | Purpose |
+| --- | --- |
+| Command Center | Origin-scoped incident register, bounded scenario runs, analysis and review |
+| Live Telemetry | Paginated logs, metrics and traces, trace/source filters and refresh |
+| Service Topology | Zoom, pan, select services, inspect sampled evidence and linked incidents |
+| AI Evaluation & Benchmarks | Archived mock reports, operator-reported Gemini comparison and historical SQL-reconciled benchmarks |
+| Audit History | Recent scoped workflow, reviews and simulated run activity |
+
+[Topology screenshot](docs/screenshots/phase7/live-topology-desktop.png) ·
+[Evaluation screenshot](docs/screenshots/phase7/demo-evaluation-desktop.png) ·
+[Mobile screenshot](docs/screenshots/phase7/demo-command-mobile.png) ·
+[Review screenshot](docs/screenshots/phase7/live-review-desktop.png).
+
+The topology is a configured reference graph, not automatic dependency
+discovery. State labels reflect the bounded evidence sample, not live
+liveness or proven causal ordering. Unknown is shown without evidence.
 
 ## Run the foundation
 

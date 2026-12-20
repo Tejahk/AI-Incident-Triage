@@ -103,3 +103,8 @@ async def workflow(incident_id: IncidentId,request: Request,context: Context):
     except ValidationError:
         raise HTTPException(422,"Invalid workflow request") from None
     return await run_in_threadpool(call,ops.workflow,*context,incident_id,change)
+
+
+@router.get("/audit")
+def audit(context: Context, limit: Limit=50):
+    return call(ops.audit_history, *context, limit)
