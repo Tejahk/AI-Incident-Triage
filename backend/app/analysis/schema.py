@@ -51,6 +51,17 @@ SENSITIVE = re.compile(
 )
 
 
+# Conservative defense in depth: catch explicit command snippets and common
+# destructive operations. Not a semantic recommendation-safety guarantee.
+COMMAND = re.compile(
+    r"(?i)(?:```|\b(?:drop|truncate)\s+(?:table|database)\b|"
+    r"\brm\s+-[a-z]*[rf][a-z]*\s+|"
+    r"\bkubectl\s+(?:delete|exec|apply|scale|patch|drain)\b|"
+    r"\b(?:sudo|powershell|cmd\.exe)\s+|"
+    r"\b(?:disable|bypass|turn off)\s+(?:all\s+)?(?:authentication|authorization|access controls)\b)"
+)
+
+
 def validate(raw, evidence):
     def unique_object(pairs):
         obj = {}
@@ -69,6 +80,8 @@ def validate(raw, evidence):
         raise ValueError("Possible sensitive output")
     for text in [result.uncertainty, *(v for h in result.hypotheses for v in (h.cause,h.reasoning)),
                  *(v for r in result.recommendations for v in (r.action,r.rationale))]:
+        if COMMAND.search(text):
+            raise ValueError("Possible executable or destructive recommendation")
         if any(ord(c) < 32 and c not in "\n\t" for c in text):
             raise ValueError("Control character in output")
     return result.model_dump(mode="json")

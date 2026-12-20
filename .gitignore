@@ -13,3 +13,6 @@ coverage/
 
 # Disposable CI benchmark reports
 benchmark-reports/
+
+# Local evaluation reports and human review files
+evaluation-reports/

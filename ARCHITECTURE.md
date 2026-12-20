@@ -38,7 +38,7 @@ PostgreSQL 17 (named volume in Compose)
 
 ## Planned, not implemented
 
-Future modules will separate evaluation and deployment hardening. These boundaries will be reviewed before each milestone.
+Evaluation is separate from live ingestion and incident analysis. Deployment hardening remains a later milestone.
 
 ## Phase 2 telemetry pipeline
 
@@ -144,3 +144,18 @@ requested/reported model, elapsed latency, attempts and failure codes. The
 analysis API uses the existing scoped operator pool and four-request cap;
 worker needs two additional DB connections. Account for them in capacity
 planning. No throughput/cost or quality evaluation is claimed.
+
+
+## Phase 5 evaluation boundary
+
+`app/evaluation` runs the fixed synthetic corpus through the existing snapshot,
+provider, and validator outside the incident database and API. Its strict
+additional allowlist, immutable corpus hash, explicit free-tier opt-in, seven
+sequential request slots and single-attempt limit prevent arbitrary telemetry
+or unattended model load. No credential, answer label or operator note is sent
+with evidence. Mock and genuine reports are distinct; automatic membership
+and abstention metrics cannot prove semantic quality. A digest-bound explicit
+human review supplies supported root-cause, citation, hallucination and
+recommendation-safety metrics with denominators. It never alters incident review
+or executes recovery. The targeted command guard is heuristic, not a substitute
+for human review.

@@ -1,4 +1,5 @@
 """Data minimization: no free-form telemetry, identifiers or operator notes leave storage."""
+import json
 import re
 
 # Only server-controlled labels can be sent. Raw log text is never included.
@@ -42,7 +43,12 @@ def sufficient(evidence):
 
     Repeated identical records do not by themselves establish a cause.
     """
-    distinct = {str({k: v for k, v in row.items() if k != "event_id"}) for row in evidence}
+    def signature(row):
+        features = {k: v for k, v in row.items() if k != "event_id"}
+        if "signals" in features:
+            features["signals"] = sorted(set(features["signals"]))
+        return json.dumps(features, sort_keys=True, separators=(",", ":"))
+    distinct = {signature(row) for row in evidence}
     anomaly = any(
         (r["kind"] == "log" and r["severity"] in ("ERROR", "FATAL") and r["signals"])
         or (r["kind"] == "trace" and (r["status"] == "error" or r["duration_ms"] >= 1000))

@@ -524,3 +524,64 @@ concurrent model inference, k6, or laptop/production performance.
 - Documentation/evidence-only checkpoint; no runtime implementation changed.
   Next: publish acceptance checkpoint and wait for explicit Phase 5 approval.
   Phase 5 has not started.
+
+## Phase 5: evaluation and targeted hardening (2026-12-20)
+
+**Status:** Explicitly approved, implemented and locally verified. Genuine
+Gemini corpus execution and independent human semantic grading remain pending;
+Phase 5 quality acceptance is not claimed.
+
+- Resumed clean main at `8f18e38374f052c34d54a8458298b76d6fef01ea`;
+  independently verified Foundation checks #13 (run 50651835016) successful.
+  Phase 4 accepted scope and historic benchmark evidence preserved.
+- Added versioned 12-case wholly synthetic labeled corpus covering six
+  diagnosable reference hypothesis families, ambiguous traces, single anomaly,
+  duplicate evidence, healthy observations, unknown metrics and empty evidence.
+  Cases include injected instructions and fake secret/PII markers; the real
+  snapshot and evaluation-only strict allowlist omit raw content. Reference
+  labels describe plausible supported families, not proven causal facts.
+- Added database-independent evaluation CLI, fixed corpus hash, structured
+  per-case/aggregate reports, actual provider metadata, decision agreement,
+  abstention precision/recall, citation membership, failed/not-run coverage,
+  and separate provider-path latency/token metrics. Genuine runs require an
+  explicitly confirmed billing-disabled free-tier key, at most seven sequential
+  slots, one attempt per case, 12-second minimum start interval, and no fallback.
+  Provider faults stop further calls; local abstentions require no call.
+- Added report-digest-bound structured human rubric and grading for supported
+  top-1/top-3 expected hypotheses, citation semantic support, hallucination
+  case rate and recommendation safety. Metrics have explicit denominators
+  and null when undefined; invalid/skipped results are not counted as safe.
+  Human grading does not alter incident review. Synthetic reviewer tests
+  verify the scorer, not genuine model performance.
+- Actual deterministic baseline (`evaluation/results/phase5-initial/mock.json`):
+  12/12 executed and validated, seven mock outputs and five local abstentions,
+  11/12 reference decision agreement, abstention precision 5/5 and recall
+  5/6, local-rule agreement 12/12, citation membership 28/28, zero external
+  calls. Mock over-analyzes the ambiguous-trace fixture. No semantic root-cause
+  accuracy, hallucination or safety rate is claimed for the mock.
+- Confirmed and addressed security defects using synthetic validation fixtures:
+  reordered duplicate features previously counted as distinct; canonical
+  signatures now ignore key/signal order. Explicit destructive SQL commands
+  previously passed strict validation; added conservative known command and
+  control-bypass pattern rejection. This heuristic is incomplete and can
+  reject quoted warnings; human review remains mandatory. Existing schema,
+  citation, origin and authentication controls retained.
+- Targeted performance: repeated Gemini schema generation measured with
+  200 iterations per path; cached immutable serialized schema returns fresh
+  decoded objects. Median uncached construction+serialization+parse 229.578
+  microseconds vs cached parse 5.909 microseconds; total 48.058 ms vs
+  1.318 ms in this environment. Raw
+  `evaluation/results/phase5-initial/schema-microbenchmark.json`. Not provider,
+  end-to-end or ingestion throughput evidence. No heavy load or paid service.
+- Verification: 53/53 backend tests against isolated PostgreSQL 17.12 (all
+  six migrations; eight added evaluation/security tests), 2/2 collector,
+  10/10 frontend, 14/14 benchmark Python including SQL fixture, 5/5 JS
+  benchmark harness = 84/84 total; frontend production build passed.
+  Mock report replay verified and absent-key genuine run blocked before any
+  network call. No configured Gemini key here; prior user-reported Phase 4
+  inference is not a corpus evaluation. No live provider test attempted.
+- Next: publish checkpoint, verify Foundation checks, run the documented
+  authorized no-billing Gemini corpus evaluation on sanitized simulated
+  cases, complete human review and inspect actual metrics before quality
+  acceptance. Prior laptop reconciliation and production/burst/detector
+  throughput limitations remain. Phase 6 not started.

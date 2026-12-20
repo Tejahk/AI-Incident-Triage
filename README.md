@@ -340,6 +340,13 @@ are saved when available; latency covers the worker's provider attempts and retr
 delay, not queue waiting. Unknown token usage (including failed attempts) is
 never estimated, and mock/local abstention has no provider token count.
 
-No live provider inference was performed in this development environment.
-Tests use deterministic mock mode and a stubbed HTTP transport. Phase 5 evaluation
-is not implemented.
+A genuine simulated Gemini run was previously accepted by the user on Windows.
+Automated tests use deterministic mock mode and stubbed HTTP transport.
+
+## Phase 5: incident analysis evaluation
+
+The fixed 12-case synthetic corpus, bounded Gemini runner, structured reports
+and human semantic review rubric are documented in [evaluation/README.md](evaluation/README.md).
+The checked-in deterministic baseline is mock-only. Genuine corpus evaluation
+and human grading require an authorized free-tier key; no accuracy claim is
+made before completed evaluation. Phase 6 remains unstarted.

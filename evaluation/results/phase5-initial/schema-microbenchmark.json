@@ -1,0 +1,15 @@
+{
+  "iterations_per_path": 200,
+  "unit": "microseconds",
+  "scope": "local schema construction and parsing only",
+  "results": {
+    "uncached": {
+      "median": 229.578,
+      "total": 48058.051
+    },
+    "cached": {
+      "median": 5.909,
+      "total": 1318.146
+    }
+  }
+}

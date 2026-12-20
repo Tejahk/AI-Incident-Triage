@@ -4,6 +4,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 
 import httpx2
 
@@ -98,7 +99,8 @@ async def call_openai(cfg, model, evidence):
         raise ProviderError("invalid_response") from None
 
 
-def gemini_schema():
+@lru_cache(maxsize=1)
+def _gemini_schema_json():
     # Expand the shared, acyclic schema references; string lengths and all
     # semantic/citation constraints are still enforced by local validation.
     schema = Analysis.model_json_schema()
@@ -111,7 +113,12 @@ def gemini_schema():
                 else expand(v) if k == "items" else v)
             for k, v in node.items() if k not in {"minLength", "maxLength"}
         }
-    return expand(schema)
+    return json.dumps(expand(schema), separators=(",", ":"))
+
+
+def gemini_schema():
+    # Cache immutable serialized data, never expose shared mutable schema.
+    return json.loads(_gemini_schema_json())
 
 
 async def call_gemini(cfg, model, evidence):
@@ -166,7 +173,9 @@ def mock(evidence):
     })
 
 
-async def analyze(cfg, provider, model, evidence, origin):
+async def analyze(cfg, provider, model, evidence, origin, *, max_attempts=2):
+    if max_attempts not in (1, 2):
+        raise ValueError("Invalid provider attempt limit")
     started = time.monotonic()
     def done(outcome):
         outcome.latency_ms = round((time.monotonic()-started)*1000)
@@ -182,11 +191,11 @@ async def analyze(cfg, provider, model, evidence, origin):
     if provider not in ("openai", "gemini"):
         return done(Outcome("failed", error="provider_disabled"))
     adapter = call_gemini if provider == "gemini" else call_openai
-    for attempt in (1, 2):
+    for attempt in range(1, max_attempts + 1):
         try:
             raw, actual, inp, out = await adapter(cfg, model, evidence)
         except ProviderError as error:
-            if error.retryable and attempt == 1:
+            if error.retryable and attempt < max_attempts:
                 await asyncio.sleep(.5)
                 continue
             return done(Outcome("failed", attempts=attempt, error=error.code))
