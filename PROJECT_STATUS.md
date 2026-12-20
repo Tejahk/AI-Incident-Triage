@@ -308,3 +308,38 @@ concurrent model inference, k6, or laptop/production performance.
   new commit. Phase 4 local mock visual verification passed; full acceptance
   still pending Docker, genuine inference and laptop reconciliation/performance.
   Phase 5 requires explicit approval.
+
+### Phase 4 Windows acceptance and refresh feedback (2026-12-20)
+
+- Resumed clean main at `f5ed2631b0b6a0fa810dbe79a476be485807c8c9`.
+  GitHub Actions Foundation checks #8 (run 50500930275) for that commit
+  independently verified successful.
+- Windows laptop acceptance (user-reported): Docker Compose startup and API
+  and PostgreSQL health checks passed; simulated telemetry ingestion,
+  correlated incident evidence, mock analysis and explicit human review
+  accepted. These are manual reports, not a new cloud runtime test or genuine
+  model inference. Existing PostgreSQL migration, desktop/mobile and
+  benchmark verification records are retained above.
+- Analysis panel now indicates initial loading and refresh in progress,
+  prevents duplicate manual refresh requests during a fetch, and displays
+  the local date/time of the last successful history fetch. Prior records
+  remain visible during refresh. Failed refresh retains the previous
+  timestamp and displays an error and a retry option; automatic polling
+  pauses on failure and resumes after a successful explicit refresh if work
+  remains active. The timestamp represents fetching history, not the model's
+  inference time. No backend, auth, ingestion or incident workflow changes.
+- Targeted frontend regression tests cover initial loading, manual refresh,
+  duplicate suppression, stale-result/timestamp retention on error, recovery
+  and automatic polling completion. All 10/10 frontend tests passed;
+  TypeScript production build passed. Backend and collector were unchanged
+  and not rerun; prior verified counts remain 38/38 and 2/2 respectively.
+- Genuine inference remains pending: user reports zero provider API credits.
+  Mock and stubbed responses must not be claimed as genuine inference.
+- Laptop performance and historical SQL reconciliation remain pending
+  because of laptop stability limitations. No new stress test or capacity
+  claim. Preserve the existing measured local loopback results and prior
+  threshold failures; do not increase load on an unstable laptop.
+- Next: publish this refresh-feedback checkpoint and verify GitHub Actions;
+  complete genuine inference when authorized credits are available and
+  reconciliation on stable, adequately provisioned infrastructure.
+  Phase 5 not started and remains locked pending explicit approval.

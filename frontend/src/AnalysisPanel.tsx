@@ -29,11 +29,16 @@ function AnalysisContent({ token, incidentId }: { token: string; incidentId: num
   const [cursor, setCursor] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [refreshing, setRefreshing] = useState(true);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState('');
-  const refresh = () => setRevision(n => n + 1);
+  const refresh = () => { setRefreshing(true); setRevision(n => n + 1); };
 
   useEffect(() => {
+    setRefreshing(true);
+    setLoadError('');
     const controller = new AbortController();
     let live = true;
     let poll: number | undefined;
@@ -41,10 +46,10 @@ function AnalysisContent({ token, incidentId }: { token: string; incidentId: num
     request<History>(token, path + '?limit=10' + (cursor === null ? '' : '&before=' + cursor), { signal: controller.signal })
       .then(data => {
         if (!live) return;
-        setHistory(data); setError('');
+        setHistory(data); setLastRefreshed(new Date());
         if (data.items.some(active)) poll = window.setTimeout(refresh, 2000);
-      }).catch(e => { if (live) setError(e instanceof Error ? e.message : 'Unable to load analysis'); })
-      .finally(() => window.clearTimeout(timeout));
+      }).catch(e => { if (live) setLoadError(e instanceof Error ? e.message : 'Unable to load analysis'); })
+      .finally(() => { window.clearTimeout(timeout); if (live) setRefreshing(false); });
     return () => { live = false; controller.abort(); window.clearTimeout(timeout); if (poll !== undefined) window.clearTimeout(poll); };
   }, [token, path, cursor, revision]);
 
@@ -70,15 +75,20 @@ function AnalysisContent({ token, incidentId }: { token: string; incidentId: num
   const result = row?.result;
   return <div className="analysis-body">
     <p>Advisory analysis of minimized incident evidence. No recovery actions are executed. Review all hypotheses against the original telemetry.</p>
-    <div className="actions analysis-actions"><button disabled={!history?.enabled || busy || !!history?.items.some(active)} onClick={() => void generate()}><BrainCircuit size={16} aria-hidden="true" /> Request analysis</button><button className="secondary" onClick={refresh}><RefreshCw size={15} aria-hidden="true" /> Refresh analysis</button></div>
+    <div className="actions analysis-actions"><button disabled={!history?.enabled || busy || !!history?.items.some(active)} onClick={() => void generate()}><BrainCircuit size={16} aria-hidden="true" /> Request analysis</button><button className="secondary" disabled={refreshing} aria-busy={refreshing} onClick={refresh}><RefreshCw size={15} aria-hidden="true" /> {refreshing ? 'Refreshing analysis…' : 'Refresh analysis'}</button></div>
+    <p role="status" className="analysis-refresh-status">
+      {refreshing ? (history ? 'Refreshing analysis history… ' : 'Loading analysis history… ') : loadError ? 'Refresh failed. ' : ''}
+      {lastRefreshed ? <>Last refreshed: <time dateTime={lastRefreshed.toISOString()}>{lastRefreshed.toLocaleString()}</time></> : 'Not refreshed yet.'}
+    </p>
     {history && <p className="scope-note">{history.enabled ? 'Configured provider: ' + history.configured_provider + (history.configured_provider === 'mock' ? ' (mock, no model inference)' : '') : 'Analysis is disabled for this origin.'}</p>}
+    {loadError && <p role="alert">{loadError}</p>}
     {error && <p role="alert">{error}</p>}
-    {!history ? <p role="status">Loading analysis history…</p> : history.items.length === 0 ? <p>No analysis requests on this page.</p> : <>
+    {!history ? null : history.items.length === 0 ? <p>No analysis requests on this page.</p> : <>
       <div className="analysis-history"><label>Analysis history<select value={row?.id ?? ''} onChange={e => { setSelected(Number(e.target.value)); setNotes(''); }}>{history.items.map(item => <option value={item.id} key={item.id}>#{item.id} · {item.status} · {new Date(item.created_at).toLocaleString()}</option>)}</select></label><button className="secondary" disabled={cursor === null} onClick={() => { setCursor(null); setSelected(null); setNotes(''); }}>Latest</button><button className="secondary" disabled={history.next_cursor === null} onClick={() => { setCursor(history.next_cursor); setSelected(null); setNotes(''); }}>Older</button></div>
       {row && <div className="analysis-result">
         <div className={'origin-banner ' + (row.inference_kind === 'mock' || row.provider === 'mock' ? 'simulated' : 'real')}><strong>{row.inference_kind === 'mock' ? 'MOCK RESPONSE · NO MODEL INFERENCE' : row.inference_kind === 'model' ? 'MODEL INFERENCE · UNVERIFIED HYPOTHESES' : row.provider === 'mock' ? 'MOCK REQUEST · NO MODEL INFERENCE' : 'NO VALIDATED MODEL RESULT'}</strong> {row.status}</div>
         <dl className="analysis-metadata"><div><dt>Model</dt><dd>{row.model ?? row.requested_model}</dd></div><div><dt>Latency</dt><dd>{row.latency_ms === null ? 'Unavailable' : row.latency_ms + ' ms'}</dd></div><div><dt>Tokens in / out</dt><dd>{row.input_tokens ?? 'Unavailable'} / {row.output_tokens ?? 'Unavailable'}</dd></div><div><dt>Provider attempts</dt><dd>{row.provider_attempts}</dd></div><div><dt>Evidence snapshot</dt><dd>{row.evidence.length} records</dd></div></dl>
-        {active(row) && <p role="status">Analysis {row.status}. Refreshing automatically.</p>}
+        {active(row) && <p role="status">Analysis {row.status}. {loadError ? 'Automatic refresh paused; use Refresh analysis to retry.' : 'Refreshing automatically.'}</p>}
         {row.error_code && <p role="alert">Analysis failed: {row.error_code.replaceAll('_', ' ')}. No findings are available.</p>}
         {result && <>
           <h4>{result.decision === 'abstained' ? 'Abstained' : 'Uncertainty and limitations'}</h4><p>{result.uncertainty}</p>
