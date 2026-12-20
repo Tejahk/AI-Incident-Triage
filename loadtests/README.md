@@ -106,3 +106,65 @@ the worker count and the database identical. Do not use the script on a running
 production workload. Measured execution-environment results are preserved under
 `results/concurrency-2026-12-19/`. Repeat ordinary k6 smoke and medium on the laptop
 after migration 003; do not raise the defaults based on a two-second test.
+
+## Manual GitHub Actions benchmark (standard hosted runner)
+
+After publishing the checkpoint to main, verify the repository has free included
+Actions minutes and artifact storage available. Do not dispatch if this would
+incur charges. Use **Actions → Bounded ingestion performance → Run workflow**,
+select main, then run once. No repository secrets, hosted public endpoints,
+paid runners, or external telemetry services are required. The workflow does
+not run on push or pull requests. It has a 20-minute job limit and a concurrency
+group to serialize runs.
+
+The job builds a fresh Docker Compose project on the GitHub-hosted runner using
+temporary randomly generated credentials, a disposable PostgreSQL volume, two
+API and two ingestion worker replicas, the detector and disabled AI. A CI-only
+override removes the web host port and makes the Compose network internal.
+The pinned-version k6 container shares only the web container's network
+namespace and targets its loopback URL. The runner checks network isolation
+before starting load. The CI-only shared ingestion rate limit is 600/s (headroom
+for 500/s); per-API inflight limit 16, pool size 8 and existing queue bounds are
+unchanged. These are fixed diagnostic settings, not new deployment defaults.
+
+The workflow runs smoke (100), small (1,000), then medium (10,000) sequentially.
+It never runs large or burst500k. Each stage must exit successfully, execute
+exactly the scheduled iterations with zero drops, acknowledge over 99%, have
+zero unexpected responses and ingestion p95 below 500 ms. After each stage,
+wait up to 90 seconds for jobs to drain, then reconcile a single SQL snapshot.
+The console audit records only the acknowledged simulated event IDs; the
+acknowledged, reserved and materialized ID sets must match exactly, with no
+duplicates, outstanding capacity, pending/dead/inconsistent jobs, real events
+or AI jobs. Missing measurement data fails closed. Any failed or incomplete
+gate skips all later profiles. Throughput reports k6 iteration and acknowledged
+event rates (including run overhead), not a sustained-capacity guarantee.
+The ID audit adds some instrumentation overhead.
+
+Open the workflow's **Artifacts** and download `simulated-ingestion-<run>-<attempt>`.
+The archive is retained for seven days. It includes run configuration/stage
+status, per-profile canonical k6 summary, simulated acknowledgment/monitor log,
+SQL reconciliation and gate report, including completed evidence on failed
+stages. It contains no API keys or database credentials. JSON fields that cannot
+be verified remain null or explicitly unavailable; an omitted k6 drop metric
+is interpreted as zero only when the complete scheduled iteration count confirms
+it. The disposable project and volume are removed after reports are written,
+even on failure. A forcibly cancelled hosted job may not finish uploading.
+
+These are runner-specific measurements with INFO logs, not a laptop retest,
+incident-candidate stress test, long-duration test or a 500,000-request capacity
+certification. Review failure reasons before rerunning; do not raise production
+limits or dispatch repeatedly to evade quotas.
+
+Offline gate/sequence tests (no network or Docker):
+
+```sh
+python -m unittest discover -s loadtests -p 'test_*.py' -v
+```
+
+The SQL fixture test is opt-in and intentionally creates a dead job in a newly
+created, disposable PostgreSQL database. With the backend environment and
+dedicated DB settings configured, run from repo root:
+
+```sh
+PYTHONPATH=backend RUN_CI_DB_TEST=1 backend/.venv/bin/python -m unittest discover -s loadtests -p 'test_*.py' -v
+```

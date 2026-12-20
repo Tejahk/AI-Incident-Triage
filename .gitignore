@@ -10,3 +10,6 @@ node_modules/
 dist/
 coverage/
 .codex/
+
+# Disposable CI benchmark reports
+benchmark-reports/

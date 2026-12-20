@@ -16,6 +16,9 @@ const p = profiles[profile];
 const base = (__ENV.TARGET || 'http://127.0.0.1:8080').replace(/\/$/, '');
 const local = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(base);
 if (!p) throw new Error('Unknown profile');
+if (__ENV.CI_ACK_IDS === '1' && (!local || !['smoke', 'small', 'medium'].includes(profile))) {
+  throw new Error('CI audit mode requires a local bounded profile');
+}
 if ((!local || profile !== 'smoke') && __ENV.CONFIRM_AUTHORIZED !== 'YES') {
   throw new Error('Explicit authorization and sufficient capacity required');
 }
@@ -68,7 +71,10 @@ export default function(data) {
     try {
       const r = res.json();
       valid = r.origin==='simulated' && r.queued+r.duplicates===1;
-      if (valid) { accepted.add(1); queued.add(r.queued); duplicates.add(r.duplicates); }
+      if (valid) {
+        accepted.add(1); queued.add(r.queued); duplicates.add(r.duplicates);
+        if (__ENV.CI_ACK_IDS === '1') console.log('BENCH_ACK_ID=' + id);
+      }
     } catch (_) { /* invalid receipt is unexpected */ }
   }
   if (res.status===429 || res.status===503) {

@@ -384,3 +384,45 @@ concurrent model inference, k6, or laptop/production performance.
 - Next: publish checkpoint, verify Actions, apply migration 006 on Windows,
   and perform authorized free-tier simulated inference and review. Phase 5
   remains locked pending explicit approval.
+
+### Phase 4 genuine Gemini acceptance and hosted benchmark workflow (2026-12-20)
+
+- Resumed clean main at `bf048cd77fbe1f6a120bc12f9a4c11c250a2151f`.
+  GitHub Actions Foundation checks #10 (run 50635644022) independently
+  verified successful for that commit.
+- User-reported successful genuine Gemini inference with simulated evidence:
+  3,656 ms latency, 182 input tokens, 233 output tokens, one provider attempt,
+  two evidence citations, and accepted human review. This records the Windows
+  manual acceptance, not an independently repeated model call. No real telemetry
+  was authorized for Gemini. OpenAI genuine verification remains pending.
+- Added manual-only bounded ingestion performance workflow using a single
+  standard GitHub-hosted runner, one isolated internal Docker network with
+  no published ports, disposable DB and temporary masked credentials,
+  simulated telemetry and disabled AI. Fixed CI configuration: two API and
+  two ingestion workers, detector active, 16 inflight/8 pool per API,
+  shared rate limit 600/s and unchanged queue bounds. No production defaults
+  changed. Smoke (100), small (1,000), medium (10,000) run sequentially,
+  stopping at the first failed gate. No large or 500k profile is enabled.
+- Each stage requires successful k6 exit, full scheduled iterations, zero
+  drops/unexpected responses, >99% acknowledgments, p95 <500 ms, recorded
+  throughput and exact acknowledgment/reservation/materialization ID equality.
+  Bounded SQL drain reconciliation verifies pending/dead/inconsistent jobs,
+  capacity counters, detection backlog and real/AI records; incomplete
+  measurements fail closed. Retain measured summaries, acknowledgment logs,
+  SQL snapshots, stage/gate status and configuration as seven-day artifacts.
+  Teardown removes only the isolated test project and volume.
+- Verification: 10/10 targeted benchmark tests passed, including the
+  pending/materialized/dead-job SQL fixture against disposable PostgreSQL
+  17.12 and progression/cleanup tests with mocked Docker commands. JavaScript
+  syntax and workflow/Compose YAML syntax checked. Routine CI runs offline
+  gate tests; the SQL fixture is opt-in for a fresh dedicated database.
+  Docker and k6 binaries unavailable in this execution environment; full
+  workflow execution and actual k6 reports remain pending. No paid services
+  were used or benchmark measurements fabricated.
+- Next: publish this checkpoint, verify Foundation checks, then manually
+  dispatch Bounded ingestion performance on main only after confirming free
+  Actions minutes/artifact storage. Download and inspect actual artifacts;
+  stop at failed gates. Preserve prior laptop benchmark/SQL reconciliation
+  limitations; hosted INFO-log measurements are separate and cannot certify
+  laptop, detector throughput, sustained or 500,000-request capacity.
+  Phase 5 remains locked pending explicit approval.

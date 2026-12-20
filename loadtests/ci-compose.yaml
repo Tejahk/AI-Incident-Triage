@@ -1,0 +1,7 @@
+# CI-only override. No service is reachable from the host or public network.
+services:
+  web:
+    ports: !reset []
+networks:
+  default:
+    internal: true
