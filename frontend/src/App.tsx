@@ -44,7 +44,7 @@ export default function App() {
           <button className={view === 'incidents' ? 'nav-active' : 'nav-item'} aria-current={view === 'incidents' ? 'page' : undefined} onClick={() => setView('incidents')}><ListChecks size={18} aria-hidden="true" />Incidents</button>
           <button className={view === 'telemetry' ? 'nav-active' : 'nav-item'} aria-current={view === 'telemetry' ? 'page' : undefined} onClick={() => setView('telemetry')}><Search size={18} aria-hidden="true" />Telemetry</button>
         </nav>
-        <div className="sidebar-footer">Incident operations · Phase 3</div>
+        <div className="sidebar-footer">Incident operations</div>
       </aside>
       <main id="main" tabIndex={-1}>
         <header className="topbar">Operations <span aria-hidden="true">/</span> {view === 'health' ? 'System health' : view === 'incidents' ? 'Incidents' : 'Telemetry'}</header>
@@ -66,7 +66,7 @@ export default function App() {
             </div>
             <div className="panel-footer">{checkedAt ? <>Last checked: <time dateTime={checkedAt.toISOString()}>{checkedAt.toLocaleTimeString()}</time></> : 'Waiting for initial health response'}</div>
           </div>
-          <p className="scope-note">Rule-based incident operations are available.</p>
+          <p className="scope-note">Rule-based detection and evidence-grounded analysis are available when configured.</p>
         </section> : <Operations view={view} />}
       </main>
     </div>

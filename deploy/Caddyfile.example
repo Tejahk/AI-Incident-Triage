@@ -1,0 +1,11 @@
+# Optional: private DNS name resolving to a private/VPN interface.
+# Change both placeholders; do not expose the operator application publicly.
+triage.example.internal {
+    bind 192.0.2.10
+    tls internal
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8080
+}

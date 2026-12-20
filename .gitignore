@@ -16,3 +16,9 @@ benchmark-reports/
 
 # Local evaluation reports and human review files
 evaluation-reports/
+
+# Local deploy and smoke outputs
+dist-demo/
+smoke-reports/
+smoke-workflow.json
+triage.backup

@@ -1,6 +1,42 @@
 # AI-Powered Log & Incident Triage Assistant
 
-Independent project for live telemetry, incident triage assistance and evidence-based evaluation. Phase 4 adds opt-in, evidence-grounded incident analysis and human review to the durable telemetry and deterministic incident pipeline.
+An independent incident operations system for authenticated logs, metrics
+and traces, durable ingestion, cross-service correlation, evidence-grounded
+AI assistance and human-reviewed incident workflows. Built with FastAPI,
+PostgreSQL 17, React/TypeScript, and Docker Compose.
+
+![Authenticated incident register with simulated records](docs/screenshots/live-incidents-desktop.png)
+
+### Portfolio and quick navigation
+
+- **Public-safe demo:** separate read-only static build from an actual sanitized
+  mock workflow; no backend, credentials or model calls. Follow the
+  [free static demo instructions](docs/DEPLOYMENT.md#static-demo-lightweight-public-option).
+  Hosted publication is pending.
+- **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
+  loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
+- **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
+- **API:** [HTTP reference](docs/API.md).
+- **Verification:** [workflow evidence, screenshots and historical benchmarks](docs/VERIFICATION.md).
+- **Project status:** [milestones and limitations](PROJECT_STATUS.md),
+  [roadmap](ROADMAP.md).
+
+### Verified scope
+
+The Phase 6 isolated HTTP smoke accepted and persisted 3/3 simulated
+observations, deduplicated all three replays, correlated one incident,
+completed mock analysis, recorded an automated human-review API fixture and
+explicit resolution, and reconciled SQL with no outstanding/dead jobs or real
+events. Actual application and static demo browser checks passed at
+1440x900 and 400x689.
+
+Previously verified hosted medium ingestion: 9,970/10,000 accepted and
+persisted (99.7%), 499.40 requests/s, 8.67 ms p95, no accepted-event loss
+in that bounded simulated INFO-log workload. Phase 5 model results and
+non-independent AI-assisted grading are operator-reported on a small constrained
+synthetic corpus. Neither establishes production capacity or universal
+accuracy/safety. The new Docker overlay, hosted publication and optional
+TLS startup remain to be verified. See the [full evidence](docs/VERIFICATION.md).
 
 ## Run the foundation
 
@@ -18,7 +54,7 @@ Requirements: Docker Desktop or Docker Engine with Compose v2.
 4. Open http://127.0.0.1:8080. The page shows actual health responses, not simulated logs or metrics.
 5. Stop with `docker compose down`. Database storage persists in a named volume; do not use `down -v` unless you intend to delete it.
 
-The Compose web port is bound to localhost. Only the web service is published; PostgreSQL and the API stay on the internal network. This is a local development foundation, not a public deployment.
+The Compose web port is bound to localhost. Only the web service is published; PostgreSQL and the API stay on the internal network. This is a private development deployment, not a public service. For the hardened profile and public-safe static demo use the [deployment guide](docs/DEPLOYMENT.md).
 
 ## Local development without Docker
 

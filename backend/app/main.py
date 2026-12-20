@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.datastructures import MutableHeaders
 
 from app.telemetry.storage import close_pools
 from app.telemetry.diagnostics import RejectionCounters
@@ -17,8 +18,28 @@ async def lifespan(app):
     close_pools()
 
 
+class PrivateApiResponses:
+    """No cache for API data or errors, without buffering streaming bodies."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/"):
+            return await self.app(scope, receive, send)
+
+        async def private_send(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        return await self.app(scope, receive, private_send)
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(title="Incident Triage API", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="Incident Triage API", version="0.6.0", lifespan=lifespan)
+    app.add_middleware(PrivateApiResponses)
     app.state.ingest_inflight = 0
     app.state.ops_inflight = 0
     app.state.ingest_rejections = RejectionCounters()

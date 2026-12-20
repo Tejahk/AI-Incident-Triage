@@ -1,6 +1,5 @@
 """Operator-only API. Collector credentials cannot read or mutate records."""
 import asyncio
-import secrets
 from typing import Annotated, Literal
 
 import psycopg
@@ -10,6 +9,7 @@ from psycopg_pool import PoolTimeout, TooManyRequests
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings,get_settings
+from app.core.auth import collector_tokens, operator_tokens, scope_for
 from app.incidents import operations as ops
 
 router=APIRouter(prefix="/api/ops",tags=["operations"])
@@ -20,14 +20,7 @@ Kind=Literal["log","metric","trace"]
 
 
 async def operations_context(request: Request,response: Response,settings: Annotated[Settings,Depends(get_settings)]):
-    configured=[("real",settings.ops_real_token.get_secret_value()),("simulated",settings.ops_simulated_token.get_secret_value())]
-    collectors=[settings.telemetry_real_token.get_secret_value(),settings.telemetry_simulated_token.get_secret_value()]
-    scheme,_,token=request.headers.get("authorization","").partition(" ")
-    origin=None
-    for scope,secret in configured:
-        if (scheme.lower()=="bearer" and len(secret)>=32 and secrets.compare_digest(token.encode(),secret.encode())
-                and all(not other or not secrets.compare_digest(secret.encode(),other.encode()) for other in collectors+[s for o,s in configured if o!=scope])):
-            origin=scope
+    origin=scope_for(request,operator_tokens(settings),collector_tokens(settings))
     if origin is None:
         raise HTTPException(401,"Invalid operations credentials",headers={"WWW-Authenticate":"Bearer"})
     # Separate pool and nonwaiting bound so dashboard traffic cannot exhaust ingestion pool.

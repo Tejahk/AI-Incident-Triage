@@ -2,19 +2,52 @@
 
 ## Application topology
 
-```text
-Browser
-  |
-  | HTTP / (local only)
-  v
-React + TypeScript static application
-  | Nginx / Vite same-origin proxy, /api/*
-  v
-FastAPI
-  | psycopg (authenticated connection; bounded timeouts)
-  v
-PostgreSQL 17 (named volume in Compose)
+```mermaid
+flowchart LR
+    C[Trusted collector] -->|Scoped bearer| W[Loopback Nginx]
+    O[Private operator browser] -->|Scoped bearer| W
+    W -->|Same-origin API| A[FastAPI replicas]
+    W --> UI[React static app]
+    A -->|Synchronous or durable admission| P[(PostgreSQL 17)]
+    I[Ingestion worker] <--> P
+    D[Incident detector] <--> P
+    M[Analysis worker] <--> P
+    M -->|Optional minimized evidence| L[Configured model provider]
+    S[Read-only static demo] -->|Recorded synthetic snapshot only| B[Public browser]
 ```
+
+The optional TLS edge belongs to the trusted private network; public
+portfolio hosting serves only the static, disconnected demo. Model credentials
+exist only in the analysis worker. PostgreSQL, API and workers have no host
+port publishing. The diagram omits administrative migration/backup paths.
+
+## Verified workflow
+
+```mermaid
+sequenceDiagram
+    participant C as Simulated collector
+    participant A as FastAPI
+    participant P as PostgreSQL
+    participant W as Ingestion worker
+    participant D as Detector
+    participant M as Analysis worker
+    participant O as Operator
+    C->>A: POST async batch
+    A->>P: Commit identities and queued job
+    A-->>C: 202 receipt
+    W->>P: Materialize records and outbox
+    D->>P: Correlate scoped evidence and incident
+    O->>A: Read incident, assign and start
+    A->>P: Queue immutable minimized analysis
+    M->>P: Claim and persist mock/model/abstention
+    O->>A: Review with notes
+    A->>P: Persist review
+    O->>A: Explicit resolve
+    A->>P: Audit resolution
+```
+
+No review automatically executes recovery or resolves an incident. Sequence
+describes system transactions, not causal ordering of telemetry.
 
 ## Responsibilities
 
@@ -36,9 +69,20 @@ PostgreSQL 17 (named volume in Compose)
 - The health interface presents current check results and their timestamp. API failure implies unknown database state rather than an invented diagnosis.
 - Phase 3 adds origin-scoped operator credentials and workflows, without individual user accounts. Public deployment requires individual authentication, TLS, authorization, rate limiting, and further security review before exposing sensitive workflows.
 
-## Planned, not implemented
+## Phase 6 deployment boundary
 
-Evaluation is separate from live ingestion and incident analysis. Deployment hardening remains a later milestone.
+The hardened private Compose overlay retains loopback-only publishing,
+bounded process pools and persistent storage. Its restricted env generator
+defaults to simulated-only mock mode, separate random credentials, no
+provider key, and conservative queue limits. Cross-role or cross-origin
+token reuse fails closed in both API roles. API paths prevent caching via
+an unbuffered ASGI middleware. Nginx config adds restrictive CSP/security
+headers, read timeouts and query-free access logs. Optional private TLS is a
+template, not a verified public service. The public demo is a separate
+static build with no API client, generated from the disposable smoke's
+sanitized snapshot. See [deployment guide](docs/DEPLOYMENT.md) for limitations
+including shared role tokens, no individual SSO, no automated retention,
+backups/restore drills or production capacity validation.
 
 ## Phase 2 telemetry pipeline
 

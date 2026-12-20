@@ -1,5 +1,4 @@
 import asyncio
-import secrets
 from uuid import UUID
 from typing import Annotated
 
@@ -10,6 +9,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
+from app.core.auth import collector_tokens, operator_tokens, scope_for, equal
 from app.telemetry.models import Batch
 from app.telemetry.storage import EventConflict, store_batch, pool_stats
 from app.telemetry.queue import QueueFull, RateLimited, enqueue, rate_limit, job_status, monitor
@@ -19,15 +19,12 @@ MAX_BODY_BYTES = 256 * 1024
 
 
 def authenticate(request: Request, settings: Settings) -> str:
-    real = settings.telemetry_real_token.get_secret_value()
-    simulated = settings.telemetry_simulated_token.get_secret_value()
-    if real and simulated and secrets.compare_digest(real.encode(), simulated.encode()):
+    configured = collector_tokens(settings)
+    if configured["real"] and configured["simulated"] and equal(configured["real"], configured["simulated"]):
         raise HTTPException(503, "Telemetry authentication misconfigured")
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    if scheme.lower() == "bearer" and token:
-        for origin, configured in (("real", real), ("simulated", simulated)):
-            if len(configured) >= 32 and secrets.compare_digest(token.encode(), configured.encode()):
-                return origin
+    origin = scope_for(request, configured, operator_tokens(settings))
+    if origin is not None:
+        return origin
     raise HTTPException(401, "Invalid collector credentials", headers={"WWW-Authenticate": "Bearer"})
 
 

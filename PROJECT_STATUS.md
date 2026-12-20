@@ -696,3 +696,72 @@ independent model-quality certification or production acceptance.
   corpus, mock reports or prior measurements modified. Publish the acceptance
   commit and verify its own Actions run after publication. Phase 6 remains
   planned and must not start without explicit approval.
+
+## Phase 6: deployment readiness and portfolio (2026-12-20)
+
+**Status:** Explicitly approved; implementation complete and locally verified
+for the documented scope. Hosted Compose verification, static publication
+and optional private TLS activation remain pending. No production deployment
+or universal model/throughput claim.
+
+- Resumed clean main at `365c7623e9ad3fb87b39943542d513df759b73aa`.
+  Independently verified [Foundation checks #16](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50658913244)
+  for that checkpoint successful. All earlier results and original evaluation
+  and benchmark artifacts preserved.
+- Closed collector/operator credential reuse ambiguity in both roles with
+  shared constant-time scope matching; reject duplicate auth headers. Added
+  no-store and nosniff on handled API responses via unbuffered ASGI middleware.
+  Hardened Nginx config with restrictive CSP/security headers, body/header
+  timeouts and query-free access logs. Private Compose overlay retains loopback
+  exposure, existing persistence and unprivileged app containers; adds
+  no-new-privileges where applicable, bounded container logs, init/restart
+  policy and web readiness dependency. Exclusive private env generator uses
+  unique random 256-bit credentials, simulated-only mock defaults, no
+  external keys and restrictive POSIX permissions. No migration or ingestion
+  queue guarantees changed. Existing real/AI features remain available in
+  the private base deployment subject to original authorization.
+- Actual isolated HTTP smoke: PostgreSQL 17.12 password auth, migrations
+  001-006, separate FastAPI/ingestion/detector/analysis processes and built
+  React same-origin preview. Three simulated observations accepted and
+  persisted; three duplicate replays, zero new records. One correlated
+  incident with three evidence records across two sources, assignment/start,
+  one completed validated mock analysis with zero provider attempts and
+  evidence citations, review accepted through the authorized operator API,
+  repeated review rejected; review did not resolve incident. Explicit
+  resolution persisted and audited. Missing/wrong-role and cross-origin
+  access rejected. SQL reconciled 3 identities, 3 persisted simulated events,
+  1 completed job, zero dead/pending jobs and capacity, 1 resolved incident,
+  1 accepted mock review, 0 real events. Review was an automated fixture,
+  not independent human judgment. No genuine inference attempted here.
+- Actual Chromium/Playwright browser checks of authenticated application and
+  disconnected static demo at 1440x900 and 400x689: no page overflow or page
+  errors; no unexpected demo requests. Inspected five actual simulated
+  screenshots under `docs/screenshots/`. Checked-in `frontend/demo/snapshot.json`
+  is the sanitized capture of the verified smoke, not real or invented
+  telemetry. Separate static build contains only this captured workflow,
+  clearly marked mock/read-only, no live API client or privileged credentials.
+- Added manual bounded Docker smoke workflow, SQL gate, browser capture and
+  artifacts, plus manually dispatched static-only GitHub Pages workflow
+  for eligible free repositories. Neither new hosted workflow has run yet.
+  Docker Engine unavailable locally; Compose overlay/workflow YAML parsed
+  but running Nginx/Compose and optional private Caddy TLS not verified.
+  Do not expose full operator application publicly. No paid service or heavy
+  laptop benchmark used. Existing captured benchmark run 50651006908 reports
+  remain historical and were not extrapolated to this deployment.
+- Portfolio README, Mermaid topology and workflow diagrams, HTTP API
+  reference, verification report, screenshots and private/public-safe
+  deployment instructions added. Documented backup/restore, secrets, TLS,
+  no individual SSO/RBAC/MFA, retention/quotas, no HA/SLA, real-origin quality,
+  constrained small evaluation and non-independent AI-assisted grading
+  limitations. No claim beyond measured evidence.
+- Verification: 62/62 backend on isolated PostgreSQL, 2/2 collector,
+  14/14 Python benchmark harness including SQL fixture, 5/5 JS harness,
+  2/2 private env/smoke helpers, 11/11 frontend = **96/96**.
+  Live and demo production builds, frontend runtime dependency audit (0
+  known vulnerabilities), diff checks, HTTP smoke, SQL gate and browser
+  checks passed. Audit is not a comprehensive security assessment.
+- Next: publish final checkpoint and verify Foundation checks for it.
+  Trigger Deployment smoke on an eligible free hosted runner; if Pages is
+  available without billing, enable GitHub Actions source and trigger
+  Publish static portfolio demo, then verify the actual HTTPS URL. Optional
+  private-host TLS/backup-restore drill remains separate and unverified.

@@ -1,0 +1,38 @@
+# Overlay on compose.yaml; retains loopback-only publishing and the named volume.
+x-private: &private
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+x-running: &running
+  <<: *private
+  restart: unless-stopped
+services:
+  db:
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+  migrate:
+    <<: *private
+  api:
+    <<: *running
+    # Search terms can contain sensitive data; suppress query-string access logs.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--limit-concurrency", "128", "--backlog", "128", "--no-access-log"]
+  worker:
+    <<: *running
+  detector:
+    <<: *running
+  analysis:
+    <<: *running
+  web:
+    <<: *running
+    depends_on:
+      api:
+        condition: service_healthy

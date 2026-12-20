@@ -1,0 +1,128 @@
+{
+  "snapshot_version": 1,
+  "origin": "simulated",
+  "capture": "isolated automated HTTP smoke",
+  "captured_at": "2026-12-20T17:57:06.211223+00:00",
+  "summary": {
+    "origin": "simulated",
+    "incidents": {
+      "open": 0,
+      "in_progress": 0,
+      "resolved": 1,
+      "critical_active": 0
+    },
+    "telemetry_last_24h": {
+      "log": 1,
+      "metric": 1,
+      "trace": 1
+    },
+    "detection": {
+      "pending": 0,
+      "dead": 0
+    }
+  },
+  "receipt": {
+    "accepted": 3,
+    "persisted": 3,
+    "duplicate_replay": 3,
+    "dead_jobs": 0
+  },
+  "incident": {
+    "id": 1,
+    "title": "Trace anomaly",
+    "severity": "high",
+    "status": "resolved",
+    "assignee": "Demo analyst",
+    "evidence_services": 2,
+    "resolution": "Synthetic investigation completed by automated smoke fixture; no recovery action executed."
+  },
+  "evidence": [
+    {
+      "id": 1,
+      "kind": "metric",
+      "source": "demo-application",
+      "observed_at": "2026-12-20T23:27:05.442147+05:30",
+      "observation": "Synthetic HTTP probe, 1800 ms"
+    },
+    {
+      "id": 2,
+      "kind": "trace",
+      "source": "demo-application",
+      "observed_at": "2026-12-20T23:27:05.442147+05:30",
+      "observation": "Synthetic request error, 1800 ms"
+    },
+    {
+      "id": 3,
+      "kind": "log",
+      "source": "demo-database",
+      "observed_at": "2026-12-20T23:27:05.442147+05:30",
+      "observation": "Simulated database connection timeout"
+    }
+  ],
+  "timeline": [
+    {
+      "action": "evidence",
+      "recorded_at": "2026-12-20T23:27:05.766749+05:30",
+      "event_id": 1
+    },
+    {
+      "action": "evidence",
+      "recorded_at": "2026-12-20T23:27:05.766749+05:30",
+      "event_id": 3
+    },
+    {
+      "action": "evidence",
+      "recorded_at": "2026-12-20T23:27:05.766749+05:30",
+      "event_id": 2
+    },
+    {
+      "action": "assigned",
+      "recorded_at": "2026-12-20T23:27:05.832902+05:30",
+      "event_id": null
+    },
+    {
+      "action": "in_progress",
+      "recorded_at": "2026-12-20T23:27:05.835060+05:30",
+      "event_id": null
+    },
+    {
+      "action": "resolved",
+      "recorded_at": "2026-12-20T23:27:06.204692+05:30",
+      "event_id": null
+    }
+  ],
+  "analysis": {
+    "id": 1,
+    "inference_kind": "mock",
+    "model": "deterministic-mock",
+    "provider_attempts": 0,
+    "latency_ms": 0,
+    "result": {
+      "decision": "analyzed",
+      "hypotheses": [
+        {
+          "cause": "Possible database connectivity or latency degradation",
+          "reasoning": "One cited observation contains a family-specific diagnostic indicator; the other shows a failure or elevated latency. They do not establish a causal link or event sequence.",
+          "uncertainty": "high",
+          "evidence_ids": [
+            1,
+            3
+          ]
+        }
+      ],
+      "uncertainty": "High uncertainty: diagnostic indicators suggest possible contributors only. The snapshot establishes neither root cause, dependency links nor event ordering. Independent human verification is required.",
+      "recommendations": [
+        {
+          "action": "Inspect database connectivity and latency measurements.",
+          "rationale": "Verify this possible contributor with independent evidence before considering recovery.",
+          "evidence_ids": [
+            1,
+            3
+          ]
+        }
+      ]
+    },
+    "review_status": "accepted",
+    "review_notes": "Automated smoke fixture acceptance only; independent human judgment not claimed."
+  }
+}
