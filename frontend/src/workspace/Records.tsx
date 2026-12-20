@@ -12,8 +12,8 @@ export type Event = { id: number; source: string; kind: string; observed_at: str
 export type Timeline = { id: number; action: string; actor: string; recorded_at: string; details: unknown; event_pk: number | null; source: string | null; kind: string | null; observed_at: string | null; payload: unknown };
 export type Summary = { incidents: { open: number; in_progress: number; resolved: number; critical_active: number }; telemetry_last_24h: Record<string, number>; detection: { pending: number; dead: number } };
 
-export function useData<T>(client: OpsClient, path: string | null, revision: number | string) {
-  const [state, setState] = useState<{ data?: T; error?: string; key: string }>({ key: '' });
+export function useData<T>(client: OpsClient, path: string | null, revision: number | string, retainSameQuery = false) {
+  const [state, setState] = useState<{ data?: T; error?: string; key: string; client?: OpsClient; path?: string }>({ key: '' });
   const key = path + ':' + revision;
   useEffect(() => {
     if (!path) return;
@@ -21,13 +21,18 @@ export function useData<T>(client: OpsClient, path: string | null, revision: num
     let active = true;
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     client<T>(path, { signal: controller.signal }).then(data => {
-      if (active) setState({ data, key });
+      if (active) setState({ data, key, client, path });
     }).catch(error => {
-      if (active) setState({ error: error instanceof Error ? error.message : 'Request failed', key });
+      if (active) setState({ error: error instanceof Error ? error.message : 'Request failed', key, client, path });
     }).finally(() => window.clearTimeout(timeout));
     return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
   }, [client, path, revision, key]);
-  return state.key === key ? state : { key };
+  const sameQuery = path !== null && state.client === client && state.path === path;
+  if (sameQuery && state.key === key) return { key, data: state.data, error: state.error, refreshing: false };
+  // A revision-only refresh may retain the displayed page and cursor. Never
+  // reuse records for another client, filter, cursor or endpoint.
+  if (retainSameQuery && sameQuery && state.data !== undefined) return { key, data: state.data, error: undefined, refreshing: true };
+  return { key, data: undefined, error: undefined, refreshing: false };
 }
 
 const time = (value: string) => new Date(value).toLocaleString();
@@ -102,7 +107,7 @@ export function Dashboard({ client, origin, view, signOut, beforeRecords, afterR
   const observedRevision = revision + ':' + (detectedIncidentId ?? '');
   const summary = useData<Summary>(client, '/summary', observedRevision);
   const registerRevision = observedRevision + ':' + (current?.id ?? '') + ':' + (current?.request ?? '');
-  const result = useData<Page<Incident | Event>>(client, '/' + view + '?limit=25' + filters + (cursor ? '&before=' + cursor : ''), registerRevision);
+  const result = useData<Page<Incident | Event>>(client, '/' + view + '?limit=25' + filters + (cursor ? '&before=' + cursor : ''), registerRevision, view === 'incidents');
   const refresh = () => setRevision(x => x + 1);
   const [autoRefresh,setAutoRefresh]=useState(false);
   useEffect(()=>{
@@ -122,12 +127,12 @@ export function Dashboard({ client, origin, view, signOut, beforeRecords, afterR
     {view === 'incidents' && current && <Detail key={current.id} client={client} id={current.id} request={current.request} revision={revision} refresh={refresh} close={() => setSelected(null)} />}
     {summary.error ? <p className="notice" role="alert">{summary.error}</p> : !counts ? <p role="status">Loading database summary…</p> : <><div className="metrics">{([['Open incidents', counts.incidents.open], ['Investigating', counts.incidents.in_progress], ['Critical active', counts.incidents.critical_active], ['Resolved', counts.incidents.resolved]] as const).map(([label, value]) => <div className="metric" key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></div>)}</div><p className="scope-note">Detection jobs: {counts.detection.pending} pending, {counts.detection.dead} dead · Last 24 hours: {counts.telemetry_last_24h.log ?? 0} logs, {counts.telemetry_last_24h.metric ?? 0} metrics, {counts.telemetry_last_24h.trace ?? 0} traces</p></>}
     {beforeRecords}
-    <section className="panel records"><div className="panel-heading"><h2>{view === 'incidents' ? 'Incident register' : 'Telemetry records'}</h2><span>Newest first</span></div>
+    <section className="panel records"><div className="panel-heading"><h2>{view === 'incidents' ? 'Incident register' : 'Telemetry records'}</h2><span role="status">{result.refreshing ? 'Refreshing incident register…' : 'Newest first'}</span></div>
       <form className="filters" onSubmit={search}>
         {view === 'incidents' ? <><label>Status<select name="status"><option value="">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select></label><label>Severity<select name="severity"><option value="">All severities</option>{severities.map(s => <option key={s}>{s}</option>)}</select></label></> : <><label>Kind<select name="kind" aria-label="Kind"><option value="">All kinds</option><option>log</option><option>metric</option><option>trace</option></select></label><label>Source<input name="source" maxLength={100} /></label><label>Payload contains<input name="q" maxLength={100} /></label><label>Trace ID<input name="trace_id" pattern="[0-9a-f]{32}" maxLength={32} /></label></>}
         <button><Search size={15} aria-hidden="true" /> Search</button>
       </form>
-      {view === 'incidents' && selected !== null && result.data && !result.data.items.some(row => row.id === selected) && <p className="notice">Incident #{selected} is outside the current register page or filters. <button className="table-link" onClick={() => setSelected(selected)}>Return to incident #{selected}</button></p>}
+      {view === 'incidents' && selected !== null && !result.refreshing && result.data && !result.data.items.some(row => row.id === selected) && <p className="notice">Incident #{selected} is outside the current register page or filters. <button className="table-link" onClick={() => setSelected(selected)}>Return to incident #{selected}</button></p>}
       {result.error ? <p className="notice" role="alert">{result.error}</p> : !result.data ? <p className="notice" role="status">Loading records…</p> : result.data.items.length === 0 ? <p className="notice">No matching records.</p> : <div className="table-scroll" tabIndex={0} aria-label="Records table"><table><thead><tr>{(view === 'incidents' ? ['Incident', 'Severity', 'Status', 'Assignee', 'Last seen'] : ['Event', 'Kind', 'Source', 'Observed at', 'Payload']).map(h => <th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{result.data.items.map(row => 'title' in row ? <tr key={row.id}><td><button className="table-link" onClick={() => setSelected(row.id)}>#{row.id} {row.title}</button></td><td><span className={'severity ' + row.severity}>{row.severity}</span></td><td>{status(row.status)}</td><td>{row.assignee || 'Unassigned'}</td><td>{time(row.last_seen)}</td></tr> : <tr key={row.id}><td>#{row.id}</td><td>{row.kind}</td><td>{row.source}</td><td>{time(row.observed_at)}</td><td><details><summary>View payload</summary><pre>{JSON.stringify(row.payload, null, 2)}</pre></details></td></tr>)}</tbody></table></div>}
       <Pager cursor={cursor} next={result.data?.next_cursor} onChange={setCursor} />
     </section>

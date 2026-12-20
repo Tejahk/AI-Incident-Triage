@@ -886,3 +886,39 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   artifact. The baseline published build is still the one with the reported
   issue until replaced. Docker Engine was unavailable here; backend-connected
   browser validation used local PostgreSQL, FastAPI and existing workers.
+
+### Phase 7 Foundation timing correction (2026-12-21)
+
+- Resumed clean main at `be6550c0c9f9976c80ee3122ef5bf354bde0ffba`,
+  confirmed against GitHub. Foundation run
+  [50670603119](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50670603119)
+  passed backend checks, but frontend tests passed 18/19. The exact-ID
+  pagination test could not find Incident #41; the subsequent production
+  builds were skipped. Hosted runner used Node 24.24.0 and npm 11.21.3.
+- Reproduced the timing race deterministically by holding the initial
+  simulator status response until page one loaded, then holding the induced
+  register refresh. Revision invalidation removed the displayed page and
+  its cursor, disabling Next page before the click. This was a client-side
+  refresh race, not an incorrect incident ID or server pagination failure.
+- Retain the current incident page and cursor during same-query revision
+  refreshes, with visible refresh feedback. Never retain results across
+  client identities, filters, cursors or endpoints. Canceled late responses
+  cannot replace the current query. The original exact-ID assertions remain,
+  with controlled concurrency and a separate authenticated-client isolation
+  regression. No API, ingestion, origin, authentication or AI changes.
+- Local verification: clean npm lockfile install with the hosted Node/npm
+  versions and `CI=true`; 12 consecutive final frontend runs passed
+  (20/20 each). Full regression: 65/65 backend with disposable PostgreSQL,
+  20/20 frontend, 2/2 collector, 2/2 deployment helper, 14/14 Python
+  benchmark harness and 5/5 Node scheduler tests (108/108). Both production
+  builds and archived asset consistency check passed.
+- Combined Phase 6 and Phase 7 browser regression passed in both static demo
+  and backend-connected modes at 1440x900 and 400x689: scenario navigation,
+  replay, scoped reset, mock analysis and review. Both SQL gates passed;
+  five simulator runs, 35/35 accepted/reserved/materialized, zero unfinished
+  jobs or real events. These were bounded functional checks, not load tests.
+- Pending: publish this checkpoint and verify Foundation checks for the new
+  commit. The hosted Pages deployment reported green for the previous
+  checkpoint does not establish acceptance of this correction. Docker Engine
+  remains unavailable locally; no new hosted runtime or genuine inference
+  results claimed.

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import ProductWorkspace from './workspace/ProductWorkspace';
 import { createDemoClient } from '../demo/demoClient';
 import { signalState } from './workspace/Topology';
 import type { OpsClient, Run } from './workspace/types';
+import { Dashboard } from './workspace/Records';
 import type { Page, Event, Incident } from './workspace/Records';
 
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
@@ -154,16 +155,41 @@ it('opens by exact ID outside the current page and filters without changing the 
     await demo('/simulate',{method:'POST',body:JSON.stringify({action:'start',scenario,request_id:'pagination-'+index})});
   }
   const calls:string[]=[];
-  const client:OpsClient=<T,>(path:string,init?:RequestInit)=>{
+  let releaseRuns!:()=>void;
+  const runsGate=new Promise<void>(resolve=>{releaseRuns=resolve;});
+  let releaseRefresh!:()=>void;
+  const refreshGate=new Promise<void>(resolve=>{releaseRefresh=resolve;});
+  let firstPageReads=0;
+  const refreshSignals:AbortSignal[]=[];
+  const client:OpsClient=async<T,>(path:string,init?:RequestInit)=>{
     calls.push(path);
     // Use one item per page to exercise a real cursor without many test runs.
-    return demo<T>(path.replace('/incidents?limit=25','/incidents?limit=1'),init);
+    const data=await demo<T>(path.replace('/incidents?limit=25','/incidents?limit=1'),init);
+    if(path==='/simulations') await runsGate;
+    if(path==='/incidents?limit=25' && ++firstPageReads===2){
+      // The detected run ID triggers a same-query refresh after page one renders.
+      if(init?.signal)refreshSignals.push(init.signal);
+      await refreshGate; // intentionally return even if canceled
+    }
+    return data;
   };
   render(<ProductWorkspace client={client} origin="simulated" demo/>);
   await screen.findByRole('button',{name:'#57 Cascading service failure'});
+  expect(screen.getByRole('button',{name:'Next page'})).toBeEnabled();
+  await act(async()=>{releaseRuns();});
   await screen.findByRole('button',{name:'View incident'});
+  await waitFor(()=>expect(firstPageReads).toBe(2));
+  // This exact overlap disabled the button in CI. The current page and its
+  // cursor must remain usable while the same query is being refreshed.
+  expect(await screen.findByText('Refreshing incident register…')).toBeVisible();
+  expect(screen.getByRole('button',{name:'Next page'})).toBeEnabled();
   fireEvent.click(screen.getByRole('button',{name:'Next page'}));
+  expect(screen.queryByRole('button',{name:'#57 Cascading service failure'})).toBeNull();
   await screen.findByRole('button',{name:'#41 Memory pressure'});
+  expect(refreshSignals[0]?.aborted).toBe(true);
+  await act(async()=>{releaseRefresh();});
+  expect(screen.getByRole('button',{name:'#41 Memory pressure'})).toBeVisible();
+  expect(screen.queryByRole('button',{name:'#57 Cascading service failure'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'View incident'}));
   const detail=await screen.findByRole('region',{name:'Incident detail'});
   expect(await within(detail).findByRole('heading',{name:'Cascading service failure'})).toBeVisible();
@@ -175,6 +201,7 @@ it('opens by exact ID outside the current page and filters without changing the 
   // Search still works and deliberately excludes the selected open incident.
   fireEvent.change(screen.getByLabelText('Status'),{target:{value:'resolved'}});
   fireEvent.click(screen.getByRole('button',{name:'Search'}));
+  expect(screen.queryByRole('button',{name:'#41 Memory pressure'})).toBeNull();
   await screen.findByText('No matching records.');
   fireEvent.click(screen.getByRole('button',{name:'View incident'}));
   const filteredDetail=await screen.findByRole('region',{name:'Incident detail'});
@@ -210,4 +237,45 @@ it('ignores a late detail response after switching to another run incident',asyn
   release();
   await waitFor(()=>expect(within(detail).getByRole('heading',{name:'Incident #9'})).toBeVisible());
   expect(within(detail).queryByRole('heading',{name:'Memory pressure'})).toBeNull();
+});
+
+
+it('never retains an incident page across authenticated client changes or accepts an old response',async()=>{
+  const demo=createDemoClient();
+  let releaseOld!:()=>void;
+  const oldGate=new Promise<void>(resolve=>{releaseOld=resolve;});
+  let oldReads=0;
+  const oldSignals:AbortSignal[]=[];
+  const first:OpsClient=async<T,>(path:string,init?:RequestInit)=>{
+    const data=await demo<T>(path,init);
+    if(path==='/incidents?limit=25' && ++oldReads===2){
+      if(init?.signal)oldSignals.push(init.signal);
+      await oldGate;
+    }
+    return data;
+  };
+  let releaseNew!:()=>void;
+  const newGate=new Promise<void>(resolve=>{releaseNew=resolve;});
+  const second:OpsClient=async<T,>(path:string)=>{
+    if(path.startsWith('/incidents?')){
+      await newGate;
+      return {items:[],next_cursor:null} as T;
+    }
+    return {incidents:{open:0,in_progress:0,resolved:0,critical_active:0},telemetry_last_24h:{},detection:{pending:0,dead:0}} as T;
+  };
+  const {rerender}=render(<Dashboard client={first} origin="simulated" view="incidents"/>);
+  await screen.findByRole('button',{name:'#9 Database timeout'});
+  fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
+  await screen.findByText('Refreshing incident register…');
+  expect(screen.getByRole('button',{name:'#9 Database timeout'})).toBeVisible();
+  await waitFor(()=>expect(oldReads).toBe(2));
+  rerender(<Dashboard client={second} origin="real" view="incidents"/>);
+  expect(screen.queryByRole('button',{name:'#9 Database timeout'})).toBeNull();
+  expect(screen.getByText('Loading records…')).toBeVisible();
+  expect(oldSignals[0]?.aborted).toBe(true);
+  await act(async()=>{releaseNew();});
+  await screen.findByText('No matching records.');
+  await act(async()=>{releaseOld();});
+  expect(screen.queryByRole('button',{name:'#9 Database timeout'})).toBeNull();
+  expect(screen.getByText('No matching records.')).toBeVisible();
 });
