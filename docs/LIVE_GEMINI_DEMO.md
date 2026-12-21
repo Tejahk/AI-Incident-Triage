@@ -1,7 +1,9 @@
 # Experimental public Gemini demo
 
-**Status:** feature branch only; not deployed, merged, billed or genuinely
-inferred in this milestone. The accepted release is `phase7-stable` at
+**Status:** feature branch only. Operator reports the isolated Render Free
+service, Neon Free quota database and dedicated unbilled Gemini project are
+configured, but inference returns HTTP 503 `unavailable` with zero admissions.
+Genuine hosted inference is not verified. The accepted release is `phase7-stable` at
 `86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`. Its public demo stays unchanged.
 
 ## Hosting feasibility (official documentation checked 2026-12-21)
@@ -16,7 +18,7 @@ inferred in this milestone. The accepted release is `phase7-stable` at
 
 Public documentation establishes a feasible no-billing configuration, not an
 account-specific entitlement, availability guarantee or SLA. No account was
-created, paid feature enabled or service deployed in this milestone. If any
+created, paid feature enabled or service deployed by the coding agent. If any
 provider requires payment details, paid plan, unavailable region or project
 verification the operator cannot complete, stop and retain the stable demo.
 
@@ -68,8 +70,10 @@ flowchart LR
   connection ([official guidance](https://neon.com/docs/connect/connect-securely)).
   Runtime role can execute the security-definer reservation function only,
   not edit/reset the ledger. No runtime migrations or schema initialization.
-  Secrets exist only in Render server-side environment; no logging provider
-  or database exception contents. App is disabled unless explicitly configured.
+  Secrets exist only in Render server-side environment; failures emit fixed
+  stage/category/SQLSTATE fields, never provider or database exception contents.
+  App is disabled unless explicitly configured. Diagnostic-only mode forcibly
+  disables inference even when the Free-tier confirmation is set.
 - CORS allows one exact origin, no credentials, and checks Origin again for
   POST. The opt-in build's CSP permits only its exact inference origin
   (otherwise `connect-src 'none'`); fetch omits credentials, redirects and
@@ -139,7 +143,7 @@ experimental commit; main and the stable tag stay on their verified baseline.
    root directory `backend`, build command `pip install -r requirements.txt`,
    and start command:
    ```sh
-   uvicorn app.public_demo.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --limit-concurrency 8 --timeout-keep-alive 5 --no-access-log
+   uvicorn app.public_demo.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --limit-concurrency 8 --timeout-keep-alive 5 --log-level info --no-access-log
    ```
    Configure only server secrets `DEMO_GEMINI_API_KEY` and
    `DEMO_QUOTA_DSN`, plus `DEMO_ALLOWED_ORIGIN=https://tejahk.github.io`.
@@ -170,6 +174,136 @@ experimental commit; main and the stable tag stay on their verified baseline.
    publication. The existing Pages workflow builds main without this
    variable; it has not been modified. Test both viewports and all scenario
    citations, abstention, fallback and review before any release.
+
+## Diagnose the deployed 503 without consuming quota
+
+### Evidence and limits
+
+The operator reports direct PostgreSQL login with `verify-full`, system
+roots and required channel binding, a rotated runtime password and EXECUTE
+permission. The service returns generic `unavailable` and the owner observes
+zero admissions. This is consistent with a failure before a committed
+reservation, but does not prove which stage failed. The previous handler
+caught all exceptions without recording the stage. A Windows psql connection
+cannot establish that Python's actual Render runtime, environment, CA bundle
+and libpq connection parameters match.
+
+- Runtime dependencies pin `psycopg` and `psycopg-binary` to 3.3.10. Local
+  Python 3.12.16 used the binary implementation with libpq 18.7 (180007);
+  tested a direct disposable PostgreSQL 17.12 connection using TLS
+  `verify-full`, `sslrootcert=system` (temporary trusted test certificate),
+  `channel_binding=require`, SCRAM and the identical startup options. The
+  connection, timeout settings, least-privilege checks and session lock
+  succeeded with zero admissions. Actual Render libpq/CA runtime not verified.
+- [Neon TLS guidance](https://neon.com/docs/connect/connect-securely) requires
+  libpq 16+ for `sslrootcert=system`; [Neon connection errors](https://neon.com/docs/connect/connection-errors#unsupported-startup-parameter)
+  documents startup-parameter rejection by PgBouncer on pooled connections.
+  This is not evidence that the reported direct DSN rejects the two timeout
+  options. Do not change the connection or weaken verification speculatively.
+- `quota.sql` is unchanged. `reserve()` uses a separate transaction advisory
+  lock and autocommit reserves before provider execution. Local PostgreSQL
+  tests verified concurrency, durable quota, roles, failure and probe safety.
+  The diagnostic does not execute the write-capable function, so its execution
+  and Neon-specific behavior remain unverified. Three fixed fixture snapshots
+  and diagnostic leads pass locally. No provider request or quota consumption.
+
+### Manual diagnostic deployment (operator only)
+
+1. In Render, first turn **Auto-Deploy** off for the isolated feature service.
+   Do not change the public Pages workflow or main. Import the new diagnostic
+   bundle into the clean checkout (the feature branch must descend from
+   `4291ae6`; stop if divergent):
+   ```powershell
+   git status --short
+   git switch feature/live-gemini-demo
+   git bundle verify "$HOME\Downloads\AI-Incident-Triage-live-gemini-diagnostics.bundle"
+   git fetch "$HOME\Downloads\AI-Incident-Triage-live-gemini-diagnostics.bundle" refs/heads/feature/live-gemini-demo
+   git merge --ff-only FETCH_HEAD
+   git log -1 --oneline
+   git push origin feature/live-gemini-demo
+   ```
+   Only push when ready for hosted CI; verify the exact new commit's checks.
+   The coding agent does not push, deploy, merge or move the stable tag.
+2. In the isolated Render service's Environment settings, set
+   `DEMO_DIAGNOSTIC_ONLY=1` **and** `DEMO_FREE_TIER_CONFIRMED=0`. Keep the
+   already rotated runtime DSN in server secrets (direct endpoint, not
+   `-pooler`); keep the existing exact origin. No key is required for the
+   diagnostic; do not display or copy any secret. Keep the existing build
+   and start commands and INFO logging. Save the environment variables and
+   manually deploy the diagnostic checkpoint on the feature branch, verifying
+   the deployed commit. If saving triggers a deployment, ensure it uses the
+   diagnostic-only settings before doing anything else. No billing changes.
+3. In Render Logs, search for `public_demo mode=probe`. The startup hook
+   runs once per process start, even while inference is disabled. A cold
+   start may require waiting for the service; no inference POST is needed.
+   The normal probe uses the *same* async libpq DSN, 5-second connection
+   timeout, TLS options and startup `statement_timeout=2500` /
+   `lock_timeout=1000` as admission. It has a 10-second outer bound. It logs
+   Python/psycopg/libpq versions, an advisory pooled-hostname hint (not proof
+   of a direct connection), server-side evidence preparation and sufficiency,
+   connection/TLS session, read-only transaction, session timeouts, quota
+   permissions, absence of ledger edit/read and schema CREATE privileges,
+   and immediate acquisition/release of the session advisory lock. Only
+   catalog checks and transient session locks are performed; close rolls
+   the read-only transaction back. It neither invokes `reserve()` nor
+   selects or modifies ledger records nor sends any provider request.
+4. Read only sanitized `public_demo` lines. Example success (illustrative,
+   not measured Render output):
+   ```text
+   public_demo mode=probe stage=db_connect category=ok sqlstate=none
+   public_demo mode=probe stage=quota_permissions category=ok sqlstate=none
+   public_demo mode=probe stage=complete category=ok sqlstate=none
+   ```
+   Interpret the first failing stage/category using the table below. Only
+   after a named startup-option connection error, the probe makes one
+   diagnostic comparison with the identical secure connection and no
+   startup options, applying the timeout settings using `SET LOCAL` inside
+   a read-only transaction. Its lines say `mode=probe_without_startup_options`.
+   This is **not** a production retry or alternate admission path. The
+   comparison can isolate startup negotiation; pooled endpoints remain
+   prohibited even if the comparison succeeds. No other retry is made.
+
+   | Stage/category | Next action |
+   | --- | --- |
+   | `dsn_configuration` / `invalid_connection_config`, `pooler_hostname_detected` | Check the secret's URI format and direct Neon endpoint in the Render dashboard, without printing it. Do not switch to pooling. |
+   | `db_connect` / `tls_verification`, `tls_handshake`, `channel_binding` | Check Render runtime libpq version, its trusted system roots and actual direct endpoint. Never use `require`, `disable` or `channel_binding=disable` as a workaround. |
+   | `db_connect` / `authentication`, `name_resolution`, `endpoint_selection`, `connection_refused` | Check secret rotation, direct host, DB name, connection access and service status privately. |
+   | `db_connect` / `connection_timeout`, `deadline_exceeded`, `database_starting` | Check Neon cold start/availability and timing in the service logs. Do not increase timeouts until verified. |
+   | `db_connect` / `startup_option` | Compare the two probe outcomes, verify that the DSN is direct, then review the exact compatibility defect before changing runtime connection code. |
+   | `session_timeouts` / `unexpected_session_timeouts` | Verify both enforced timeout settings; do not admit with missing limits. |
+   | `quota_permissions`, `ledger_privileges` / `permission_denied`, `schema_or_function_missing`, `ledger_missing`, `excessive_privileges` | Verify the dedicated database, schema/function existence and exact grants using the owner console; never grant broad rights. |
+   | `advisory_lock` / `busy` | A session holds the lock; check isolated service instances. Never forcibly unlock another session or reset the ledger. |
+   | `evidence_preparation`, `evidence_sufficiency` | Compare deployed commit and packaged fixture; `local_abstention` means no model call is justified. |
+   | `database_error`, `unexpected_error`, other category | Share only stage/category/SQLSTATE and runtime versions. No raw exceptions, DSNs, raw logs, prompts or secrets. |
+
+5. From the dedicated Neon **owner** SQL console, optionally reconcile without
+   changing data. Compare ledger count before and after the probe. If every
+   probe stage succeeds, inspect the reservation function's owner privileges
+   and security-definer configuration without invoking the function:
+   ```sql
+   BEGIN READ ONLY;
+   SELECT count(*) AS admissions FROM demo_quota.admissions;
+   SELECT p.prosecdef AS security_definer,
+          coalesce(p.proconfig @> ARRAY['search_path=pg_catalog, demo_quota'], false) AS fixed_search_path,
+          has_schema_privilege(p.proowner, 'demo_quota', 'USAGE') AS owner_schema_usage,
+          has_table_privilege(p.proowner, 'demo_quota.admissions', 'SELECT') AS owner_can_select,
+          has_table_privilege(p.proowner, 'demo_quota.admissions', 'INSERT') AS owner_can_insert,
+          has_table_privilege(p.proowner, 'demo_quota.admissions', 'DELETE') AS owner_can_delete
+   FROM pg_proc p WHERE p.oid = to_regprocedure('demo_quota.reserve()');
+   ROLLBACK;
+   ```
+   Expected after the reported empty ledger: count value `0` before and
+   after, one function metadata row with all true.
+   Do not run `SELECT demo_quota.reserve()` or use the owner DSN in Render.
+6. Leave diagnostic mode enabled and send only the sanitized `public_demo`
+   stage/category lines and count reconciliation for review. A successful
+   probe does not reproduce the original 503 or prove genuine inference.
+   In normal mode any generic exception will now log its request stage,
+   such as `quota_reservation` or `provider_analysis`, but keep the same
+   generic HTTP response. Do not issue a consuming request until the
+   failure is understood and separately authorized. To return to a disabled
+   ordinary service, remove `DEMO_DIAGNOSTIC_ONLY` while keeping
+   `DEMO_FREE_TIER_CONFIRMED=0`; do not enable inference until approved.
 
 ## Local verification without real calls
 

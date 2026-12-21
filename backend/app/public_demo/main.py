@@ -4,10 +4,13 @@ import hashlib
 import json
 import os
 import re
+import sys
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 from app.analysis.diagnostics import diagnostic_options
 from app.analysis.evidence import snapshot
 from app.analysis.provider import SYSTEM, analyze, gemini_schema, model_input
+from app.public_demo.diagnostics import LOG, Progress
 from app.public_demo.quota import PostgresQuota
 
 # Normalize newline encoding so Windows-built demo artifacts match Linux.
@@ -33,6 +37,7 @@ class DemoSettings:
     dsn: SecretStr = field(default_factory=lambda: SecretStr(""))
     enabled: bool = False
     origin: str = PUBLIC_ORIGIN
+    diagnostic_only: bool = False
     ai_provider: str = "gemini"
     ai_timeout_seconds: float = 15
     ai_api_key: SecretStr = field(default_factory=lambda: SecretStr(""))
@@ -42,7 +47,7 @@ class DemoSettings:
         return self.key
 
     def analysis_allowed(self, origin):
-        return self.enabled and origin == "simulated"
+        return self.enabled and not self.diagnostic_only and origin == "simulated"
 
     @classmethod
     def from_env(cls):
@@ -52,9 +57,10 @@ class DemoSettings:
             raise RuntimeError("Invalid demo origin")
         key = SecretStr(os.getenv("DEMO_GEMINI_API_KEY", ""))
         dsn = SecretStr(os.getenv("DEMO_QUOTA_DSN", ""))
-        enabled = (os.getenv("DEMO_FREE_TIER_CONFIRMED") == "1"
+        diagnostic_only = os.getenv("DEMO_DIAGNOSTIC_ONLY") == "1"
+        enabled = (not diagnostic_only and os.getenv("DEMO_FREE_TIER_CONFIRMED") == "1"
                    and bool(key.get_secret_value()) and bool(dsn.get_secret_value()))
-        return cls(key=key, dsn=dsn, enabled=enabled, origin=origin)
+        return cls(key=key, dsn=dsn, enabled=enabled, origin=origin, diagnostic_only=diagnostic_only)
 
 
 class ScenarioRequest(BaseModel):
@@ -97,7 +103,29 @@ def reply(status, data):
 def create_app(config=None, quota=None):
     cfg = config or DemoSettings.from_env()
     gate = quota if quota is not None else PostgresQuota(cfg.dsn.get_secret_value())
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        if cfg.diagnostic_only:
+            # No keys, DSNs, paths, exception contents or evidence in these logs.
+            LOG.info("public_demo mode=probe stage=runtime python=%d.%d.%d psycopg=%s libpq=%d implementation=%s",
+                     *sys.version_info[:3], psycopg.__version__, psycopg.pq.version(), psycopg.pq.__impl__)
+            progress = Progress(mode="probe")
+            try:
+                snapshots = [scenario_evidence(scenario) for scenario in SCENARIOS]
+                progress.report()
+                progress.stage = "evidence_sufficiency"
+                progress.report("ok" if all(diagnostic_options(evidence) for evidence in snapshots)
+                                else "local_abstention")
+            except Exception as exc:
+                progress.failed(exc)
+            if not cfg.dsn.get_secret_value():
+                Progress(mode="probe", stage="configuration").report("missing_quota_dsn")
+            else:
+                await gate.probe()
+        yield
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=[cfg.origin],
                        allow_methods=["POST"], allow_headers=["Content-Type"],
                        allow_credentials=False, max_age=300)
@@ -110,7 +138,7 @@ def create_app(config=None, quota=None):
             return reply(403, {"error": "origin_denied"})
         if request.query_params:
             return reply(400, {"error": "invalid_request"})
-        if not cfg.enabled:
+        if not cfg.enabled or cfg.diagnostic_only:
             return reply(503, {"error": "disabled"})
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json" or request.headers.get("content-encoding", "identity").lower() != "identity":
             return reply(415, {"error": "invalid_content_type"})
@@ -127,16 +155,22 @@ def create_app(config=None, quota=None):
                     parsed = ScenarioRequest.model_validate(json.loads(body, object_pairs_hook=unique_object))
             except (ValueError, ValidationError, UnicodeError, TimeoutError, ClientDisconnect):
                 return reply(400, {"error": "invalid_request"})
+            progress = Progress()
             try:
                 evidence = scenario_evidence(parsed.scenario)
+                progress.stage = "evidence_sufficiency"
                 async with asyncio.timeout(23):
                     if not diagnostic_options(evidence):
+                        progress.stage = "local_abstention"
                         result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1)
                     else:
-                        async with gate.admit() as code:
+                        progress.stage = "quota_admission"
+                        async with gate.admit(progress) as code:
                             if code != "allowed":
                                 return reply(429, {"error": code if code in {"busy", "quota_exhausted", "rate_limited"} else "busy"})
+                            progress.stage = "provider_analysis"
                             result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1)
+                progress.stage = "response_validation"
                 if result.status == "failed" or result.result is None:
                     code = result.error if result.error in {"provider_quota_exhausted", "invalid_structured_output", "provider_timeout"} else "provider_unavailable"
                     return reply(503, {"error": code})
@@ -146,8 +180,9 @@ def create_app(config=None, quota=None):
                                    "model": result.model, "latency_ms": result.latency_ms,
                                    "input_tokens": result.input_tokens, "output_tokens": result.output_tokens,
                                    "provider_attempts": result.attempts})
-            except Exception:
-                # Never return or log provider/DB exceptions, payloads or credentials.
+            except Exception as exc:
+                # Only fixed stage/category/SQLSTATE; never raw exception details.
+                progress.failed(exc)
                 return reply(503, {"error": "unavailable"})
     return app
 

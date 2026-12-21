@@ -29,7 +29,7 @@ class Gate:
         self.code, self.calls = code, 0
 
     @asynccontextmanager
-    async def admit(self):
+    async def admit(self, progress=None):
         self.calls += 1
         yield self.code
 
@@ -123,7 +123,7 @@ class PublicDemoTests(unittest.TestCase):
     def test_quota_storage_failure_does_not_call_provider(self,sender):
         class Broken:
             @asynccontextmanager
-            async def admit(self):
+            async def admit(self, progress=None):
                 raise RuntimeError(KEY)
                 yield "allowed"
         client=TestClient(create_app(self.cfg,Broken()))
@@ -192,6 +192,14 @@ class PersistentQuotaTests(unittest.TestCase):
         self.addCleanup(cleanup)
         runtime=make_conninfo(owner,user="demo_quota_test",password="disposable-only-role")
 
+        # The exact read-only probe uses the least-privileged role, not the
+        # owner. It must leave the ledger empty and release the session lock.
+        with self.assertLogs("uvicorn.error", level="INFO") as logs:
+            asyncio.run(PostgresQuota(runtime, secure=False).probe())
+        self.assertIn("mode=probe stage=complete category=ok", "\n".join(logs.output))
+        with psycopg.connect(owner, autocommit=True) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) FROM demo_quota.admissions").fetchone()[0], 0)
+
         async def reserve():
             async with PostgresQuota(runtime,secure=False).admit() as result:
                 return result
@@ -202,6 +210,14 @@ class PersistentQuotaTests(unittest.TestCase):
             self.assertEqual(results.count("allowed"),1)
             self.assertTrue(set(results)<={"allowed","busy","rate_limited"})
             self.assertEqual(await reserve(),"rate_limited")
+            # Probe must also leave an existing durable reservation untouched.
+            with psycopg.connect(owner, autocommit=True) as conn:
+                before = conn.execute("SELECT admitted_at FROM demo_quota.admissions").fetchall()
+            with self.assertLogs("uvicorn.error", level="INFO") as logs:
+                await PostgresQuota(runtime, secure=False).probe()
+            self.assertIn("mode=probe stage=complete category=ok", "\n".join(logs.output))
+            with psycopg.connect(owner, autocommit=True) as conn:
+                self.assertEqual(conn.execute("SELECT admitted_at FROM demo_quota.admissions").fetchall(), before)
             # Move reservations back in the disposable fixture to exercise rolling
             # windows without sleeping or altering any production limits.
             with psycopg.connect(owner,autocommit=True) as conn:
@@ -210,6 +226,10 @@ class PersistentQuotaTests(unittest.TestCase):
                 async with PostgresQuota(runtime,secure=False).admit() as code:
                     self.assertEqual(code,"allowed")
                     self.assertEqual(await reserve(),"busy")
+                    with self.assertLogs("uvicorn.error", level="INFO") as logs:
+                        await PostgresQuota(runtime, secure=False).probe()
+                    self.assertIn("mode=probe stage=advisory_lock category=busy", "\n".join(logs.output))
+                    self.assertNotIn("stage=complete", "\n".join(logs.output))
                     raise RuntimeError("simulated service crash")
             except RuntimeError:
                 pass

@@ -29,7 +29,7 @@ def fixture_server():
         calls = 0
 
         @asynccontextmanager
-        async def admit(self):
+        async def admit(self, progress=None):
             self.calls += 1
             yield "allowed" if self.calls % 2 else "quota_exhausted"
 

@@ -1026,3 +1026,51 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   genuine free-tier synthetic scenario request, reconciliation and hosted
   acceptance before any publication. Follow documented shutdown/key
   revocation/frontend rollback. No merge or stable tag movement.
+
+### Isolated Gemini deployment diagnostics (2026-12-21)
+
+- Resumed clean `feature/live-gemini-demo` at `4291ae6`; local main remains
+  `86f77ca`. The local clone has no stable tag ref; the previously verified
+  remote `phase7-stable` was not changed. Operator reports Render Free
+  Singapore deployment, dedicated Neon Free quota DB and Gemini Free-tier
+  project, runtime password rotation, successful direct TLS/channel-binding
+  login and EXECUTE grant. Repeated POST `/v1/analyze` returns 503
+  `unavailable`; operator reports 0 admissions. Public Pages unchanged.
+- Confirmed diagnostic defect: the broad exception handler suppressed stage
+  and category. The installed psycopg async connection context manager can
+  also log raw rollback errors; direct autocommit sessions now close
+  explicitly in `finally`. Request failures log fixed stage/category and
+  SQLSTATE only; HTTP error contract and mock fallback are unchanged.
+  No confirmed hosted failure cause yet. No changes to quota.sql, startup
+  timeout values, TLS options, role permissions, rate/concurrency limits,
+  provider contract, inference frontend, workflows or stable deployment.
+- Added opt-in `DEMO_DIAGNOSTIC_ONLY=1`: forces inference disabled, checks
+  all server fixture evidence and actual libpq runtime, uses identical
+  secure async connection, checks read-only session timeouts, function
+  grants, ledger/schema privileges and acquire/release of the session lock.
+  A named startup-option failure permits one read-only diagnostic comparison
+  (no startup options, transaction-local timeouts, same TLS); it cannot
+  become an admission fallback. No quota reservation, provider request,
+  ledger record read/write or reset; only transient session locks. Official
+  Neon docs identify pooled startup parameter restrictions, not proof of
+  direct-endpoint failure; no speculative runtime change was made.
+- Final regression 129/129, zero skips: backend 81 including 7 new diagnostic
+  tests and real disposable PostgreSQL 17.12 quota/privilege/concurrency
+  verification, frontend 25, collector 2, deployment helper 2, Python
+  benchmark harness 14 and Node scheduler 5. Local direct TLS/SCRAM test
+  (psycopg binary 3.3.10/libpq 18.7, test CA trusted via system-root mode,
+  verify-full, channel_binding=require, exact startup options) passed with
+  zero admissions; probe preserved existing reservations and released its
+  lock. Live, offline demo and opt-in experimental production builds and
+  portfolio asset check passed. Browser rerun blocked by unavailable Chromium
+  executable (system wrapper present, actual binary missing); previous
+  viewport evidence retained. No heavy load test or real Gemini request.
+- Pending: operator imports diagnostic checkpoint, verifies feature CI,
+  sets `DEMO_DIAGNOSTIC_ONLY=1` and `DEMO_FREE_TIER_CONFIRMED=0`, manually
+  deploys only isolated Render service, obtains sanitized `public_demo`
+  startup lines and reconciles owner count before/after. See exact procedure
+  in [docs/LIVE_GEMINI_DEMO.md](docs/LIVE_GEMINI_DEMO.md#diagnose-the-deployed-503-without-consuming-quota).
+  Hosted runtime, actual failure stage/root cause, exact hosted function
+  behavior, genuine inference and new hosted CI unverified. Do not enable
+  inference until reviewed. No remote push/deploy, main merge, tag movement,
+  billing or public frontend publication by this agent.
