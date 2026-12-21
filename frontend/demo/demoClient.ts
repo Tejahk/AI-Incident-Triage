@@ -1,9 +1,9 @@
 /** Local simulation; optional explicit scenario-only inference, never operator API access. */
 import scenarios from '../src/data/scenarios.json';
-import type { OpsClient, Run } from '../src/workspace/types';
+import { PUBLIC_DEMO_PROVIDER, type OpsClient, type Run } from '../src/workspace/types';
 import type { Event, Incident, Timeline } from '../src/workspace/Records';
 import type { Analysis } from '../src/workspace/InvestigationPanel';
-import {liveInference, type InferenceConfig} from './liveInference';
+import {liveInference, LiveInferenceError, type InferenceConfig} from './liveInference';
 
 export function createDemoClient(inference?: InferenceConfig): OpsClient {
   let inferenceBusy=false;
@@ -76,7 +76,7 @@ export function createDemoClient(inference?: InferenceConfig): OpsClient {
         append(id,action,body);result=incident;
       }else if(part==='analyses'){
         const history=analyses.get(id)!;
-        if(!post)result={...page(history,params),enabled:true,configured_provider:inference?'gemini-public-experimental':'mock'};
+        if(!post)result={...page(history,params),enabled:true,configured_provider:inference?PUBLIC_DEMO_PROVIDER:'mock'};
         else {
           if(history.length>=10)fail('Demo analysis limit reached');
           const run=runs.find(r=>r.incident_id===id)!;
@@ -86,7 +86,7 @@ export function createDemoClient(inference?: InferenceConfig): OpsClient {
           const row:Analysis={id:++seq,provider:'mock',requested_model:'deterministic-demo-fixture',model:'deterministic-demo-fixture',status:'completed',inference_kind:'mock',error_code:null,result:{decision:'analyzed',uncertainty:'High uncertainty. Fixed demonstration response, not genuine inference or a confirmed causal chain.',hypotheses:[{cause,reasoning:'The synthetic indicators warrant inspection; no causal diagnosis is established.',uncertainty:'high',evidence_ids:ids}],recommendations:[{action:'Inspect the cited service observations and confirm independently.',rationale:'Human verification is required before recovery.',evidence_ids:ids}]},evidence,latency_ms:null,input_tokens:null,output_tokens:null,provider_attempts:0,created_at:now(),review_status:'pending',review_notes:null,reviewer:null,reviewed_at:null};
           if(inference){
             const ordered=events.filter(e=>e.trace_id===run.trace_id).slice().reverse();
-            if(inferenceBusy) row.fallback_reason='Another live request is running.';
+            if(inferenceBusy) row.fallback_reason=new LiveInferenceError('busy').message;
             else {
               inferenceBusy=true;
               try {
@@ -94,7 +94,7 @@ export function createDemoClient(inference?: InferenceConfig): OpsClient {
                 Object.assign(row,outcome,{provider:'gemini',requested_model:'gemini-3.5-flash-lite'});
               } catch(error) {
                 // Never display raw network errors, URLs or provider response text.
-                row.fallback_reason=error instanceof Error && ['Daily demonstration quota reached.','The demonstration is rate limited. Try again later.','Another demonstration request is running.','Provider quota exhausted.','Provider response failed validation.','Live inference is disabled.'].includes(error.message) ? error.message : 'Live inference unavailable or invalid.';
+                row.fallback_reason=error instanceof LiveInferenceError?error.message:new LiveInferenceError('invalid_response').message;
               } finally {inferenceBusy=false;}
             }
           }

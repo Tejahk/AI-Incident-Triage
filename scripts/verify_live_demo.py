@@ -50,10 +50,12 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def verify(artifact, chromium, backend_python):
+def verify(artifact, chromium, backend_python, screenshots=None):
     from playwright.sync_api import sync_playwright
     if not (artifact / "index.html").exists() or "connect-src "+API not in (artifact / "index.html").read_text():
         raise SystemExit("Build an experimental loopback artifact first")
+    if screenshots:
+        screenshots.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", 8092), partial(QuietHandler, directory=str(artifact)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     proc = subprocess.Popen([str(backend_python), str(Path(__file__)), "--fixture-server", "--confirm-disposable"],
@@ -80,6 +82,7 @@ def verify(artifact, chromium, backend_python):
                     (440,956,"service_cascade","Cascading service failure"),
                 ):
                     p = browser.new_page(viewport={"width":width,"height":height})
+                    p.add_init_script("window.cspViolations=[]; document.addEventListener('securitypolicyviolation',e=>window.cspViolations.push(e.violatedDirective));")
                     posts, unexpected, errors = [], [], []
                     def route(r):
                         req=r.request
@@ -89,6 +92,8 @@ def verify(artifact, chromium, backend_python):
                             if req.method=="POST":
                                 posts.append(json.loads(req.post_data))
                                 assert "authorization" not in req.headers and "cookie" not in req.headers
+                                assert "referer" not in req.headers
+                                p.get_by_role("status").filter(has_text="Waiting for Gemini").wait_for()
                             r.continue_()
                         else:
                             unexpected.append(req.url)
@@ -103,10 +108,14 @@ def verify(artifact, chromium, backend_python):
                         p.get_by_role("button",name="Start scenario").click()
                     p.get_by_role("button",name=re.compile(r"^#\d+ "+title+"$")).click()
                     p.get_by_role("button",name="Open analysis").click()
-                    p.get_by_role("button",name="Request analysis").click()
-                    p.get_by_text("MODEL INFERENCE · UNVERIFIED HYPOTHESES",exact=True).wait_for()
+                    assert not posts
+                    p.get_by_role("button",name="Request Gemini analysis").click()
+                    p.get_by_text("GENUINE GEMINI INFERENCE · UNVERIFIED HYPOTHESES",exact=True).wait_for()
                     assert p.get_by_text("gemini-test-fixture",exact=True).is_visible()
                     assert p.get_by_text("7 / 8",exact=True).is_visible()
+                    if screenshots:
+                        p.locator(".analysis-result .origin-banner").scroll_into_view_if_needed()
+                        p.screenshot(path=str(screenshots/f"{width}x{height}-analysis.png"))
                     citation=p.locator(".hypotheses").first.get_by_role("button",name=re.compile(r"^Event #")).first
                     ident=int(re.search(r"Event #(\d+)",citation.inner_text()).group(1))
                     original=p.locator(".timeline > li").filter(has_text=re.compile(rf"Event #{ident} ·"))
@@ -115,15 +124,25 @@ def verify(artifact, chromium, backend_python):
                     destination.get_by_text("Telemetry evidence",exact=True).wait_for()
                     assert destination.locator("pre").inner_text()==original.locator("pre").text_content()
                     assert destination.evaluate("(el)=>document.activeElement===el && el.querySelector('details').open && el.querySelector('h4').getBoundingClientRect().top>=0 && el.querySelector('h4').getBoundingClientRect().bottom<=innerHeight")
+                    recommendation=p.locator(".hypotheses").last.get_by_role("button",name=re.compile(r"^Event #")).first
+                    rec_id=int(re.search(r"Event #(\d+)",recommendation.inner_text()).group(1))
+                    for _ in range(2):
+                        recommendation.press("Enter")
+                        rec_destination=p.get_by_role("region",name=f"Cited evidence event #{rec_id}")
+                        rec_destination.get_by_text("Telemetry evidence",exact=True).wait_for()
+                        assert rec_destination.evaluate("(el)=>document.activeElement===el && el.querySelector('details').open")
+                    if screenshots:
+                        p.screenshot(path=str(screenshots/f"{width}x{height}-citation.png"))
                     p.get_by_label("Review notes").fill("Verified fixture evidence")
                     p.get_by_role("button",name="Accept analysis review").click()
                     p.get_by_text("Verified fixture evidence",exact=False).wait_for()
-                    p.get_by_role("button",name="Request analysis").click()
+                    p.get_by_role("button",name="Request Gemini analysis").click()
                     p.get_by_text("MOCK RESPONSE · NO MODEL INFERENCE",exact=True).wait_for()
                     p.get_by_text("Deterministic mock fallback:",exact=False).wait_for()
                     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
                     assert posts==[{"scenario":scenario},{"scenario":scenario}]
                     assert not unexpected and not errors
+                    assert p.evaluate("window.cspViolations")==[]
                     print(f"PASS {width}x{height}: stubbed model contract, citation, review and quota fallback",flush=True)
                     p.close()
             finally:
@@ -141,6 +160,7 @@ if __name__=="__main__":
     parser.add_argument("--fixture-server",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--artifact",type=Path)
     parser.add_argument("--chromium")
+    parser.add_argument("--screenshots",type=Path)
     parser.add_argument("--backend-python",type=Path,default=ROOT/"backend/.venv/bin/python")
     args=parser.parse_args()
     if not args.confirm_disposable:
@@ -148,6 +168,6 @@ if __name__=="__main__":
     if args.fixture_server:
         fixture_server()
     elif args.artifact:
-        verify(args.artifact,args.chromium,args.backend_python)
+        verify(args.artifact,args.chromium,args.backend_python,args.screenshots)
     else:
         parser.error("--artifact required")

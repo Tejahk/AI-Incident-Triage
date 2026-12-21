@@ -1,10 +1,35 @@
 # Experimental public Gemini demo
 
-**Status:** feature branch only. Operator reports the isolated Render Free
-service, Neon Free quota database and dedicated unbilled Gemini project are
-configured, but inference returns HTTP 503 `unavailable` with zero admissions.
-Genuine hosted inference is not verified. The accepted release is `phase7-stable` at
-`86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`. Its public demo stays unchanged.
+**Status:** the isolated Render Free backend has genuine Gemini inference
+operator verification. The opt-in Pages frontend is prepared on the feature
+branch, not published. Stable main and `phase7-stable` remain at
+`86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`; the public demo remains offline.
+
+## Verified hosted backend (operator report, 2026-12-21)
+
+- Singapore Render Free service: `https://ai-incident-triage-gemini.onrender.com`.
+  Dedicated Neon Free database and dedicated Gemini Free-tier project, no
+  billing. All hosted diagnostic stages passed after configuring
+  `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt` in Render. The previous
+  TLS trust issue is resolved according to the operator; retain enforced
+  `sslmode=verify-full`, `sslrootcert=system`, `channel_binding=require` and
+  direct connection. Do not use a weaker TLS mode or disable channel binding.
+- Two genuine Gemini 3.5 Flash-Lite HTTP 200 responses using predefined
+  simulated evidence: latency 9,399 ms and 2,321 ms; reported token usage
+  493 input / 198 output; one provider attempt per successful request.
+  Token counts are the supplied observation, not an aggregate or inferred
+  per-request distribution. These are isolated samples, not an SLA or
+  accuracy benchmark. No further inference was requested in this checkpoint.
+- Persistent quota survived redeployment; immediate follow-up returned
+  HTTP 429 `rate_limited`; Neon owner reconciled exactly two reservations.
+  Keep the same intact ledger and limits (5 admissions per rolling 24h,
+  1 per minute); do not reset, increase or refund quota.
+- New non-consuming HTTPS OPTIONS checks: `https://tejahk.github.io` received
+  HTTP 200 with exact `Access-Control-Allow-Origin` and POST allowed;
+  `https://untrusted.example` received HTTP 400 and no allow-origin header.
+  Neither response allowed credentials. No live POST, reservation, provider
+  request, deployment or account change was made by the coding agent.
+
 
 ## Hosting feasibility (official documentation checked 2026-12-21)
 
@@ -93,10 +118,9 @@ flowchart LR
   not production-grade availability, and model selection from constrained
   leads is not proof of root cause or universal safety.
 
-## Import the experimental checkpoint
+## Initial experiment checkpoint (historical)
 
-From the existing clean local checkout, import only the feature branch from
-the verified downloaded bundle. Do not merge it into main:
+For the current release bundle use the import instructions under Publish the opt-in Pages artifact. The initial experimental checkpoint was imported only into the feature branch:
 
 ```powershell
 git status --short
@@ -147,6 +171,9 @@ experimental commit; main and the stable tag stay on their verified baseline.
    ```
    Configure only server secrets `DEMO_GEMINI_API_KEY` and
    `DEMO_QUOTA_DSN`, plus `DEMO_ALLOWED_ORIGIN=https://tejahk.github.io`.
+   On Render Linux set `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`
+   (the operator's verified system CA configuration). This is a non-secret
+   server environment setting, not a frontend build variable.
    Leave `DEMO_FREE_TIER_CONFIRMED=0` until the account-specific Free tier
    and active quota are verified. Set it to `1` only after confirmation.
    No privileged tokens, application database, production env file, automatic
@@ -154,30 +181,113 @@ experimental commit; main and the stable tag stay on their verified baseline.
    uses no service health check that calls Gemini. If free hosting cannot be
    selected without payment, stop. Use Render's private server environment
    settings ([environment variables](https://render.com/docs/environment-variables)).
-4. Before public UI deployment, test one sanitized scenario with a bounded
-   manual request from the authorized operator (no key in the browser), verify
-   actual model metadata and citations, confirm DB reservation survives a
-   service restart and second immediate request is rejected, and check AI
-   Studio usage remains Free. Do not send more requests to bypass quota.
-   Deploy/publish nothing if genuine inference is not verified. A failed
-   request is not proof of inference.
-5. The default `npm --prefix frontend run build:demo` remains offline.
-   For a separately approved experimental artifact, use only the actual
-   Render HTTPS origin (no path and no key):
+4. The operator has completed the bounded genuine inference and durable
+   quota verification above. Do not repeat or consume quota without explicit
+   authorization. Keep current server configuration, deployment and ledger.
+5. The default `npm --prefix frontend run build:demo` is offline even if a
+   stale `DEMO_INFERENCE_ORIGIN` variable exists. The approved live artifact
+   requires both the separate `build:demo:live` command and the exact verified
+   endpoint (loopback-only origins are accepted for controlled fixtures).
+   Do not publish until the operator explicitly approves the release.
+
+## Publish the opt-in Pages artifact (manual approval only)
+
+The public visitor needs no login. The only network request is an explicit
+**Request Gemini analysis** click; JSON contains the predefined scenario ID,
+not incident records, review notes or credentials. Stable private operator
+modes remain authenticated. The browser waits at most 110 seconds including
+Render Free wake-up time; the backend still limits the provider to 15 seconds
+and the operation to 23 seconds. No automatic retry or page-load inference.
+Live validated responses, local abstentions and deterministic fallback are
+separately labeled; actual model metadata is displayed only when returned.
+Citations map to exact session evidence and local review executes no actions.
+
+### Local preview and import
+
+Ensure Render Auto-Deploy is off so publishing source cannot redeploy backend.
+Import the new checkpoint from a clean feature branch, retaining main/tag:
+
+```powershell
+git status --short
+git switch feature/live-gemini-demo
+git bundle verify "$HOME\Downloads\AI-Incident-Triage-live-gemini-release.bundle"
+git fetch "$HOME\Downloads\AI-Incident-Triage-live-gemini-release.bundle" refs/heads/feature/live-gemini-demo
+git merge --ff-only FETCH_HEAD
+git log -1 --oneline
+npm --prefix frontend ci
+npm --prefix frontend test
+```
+
+Preview a network-free artifact and verify its CSP:
+
+```powershell
+npm --prefix frontend run build:demo
+python scripts/verify_demo_artifact.py --mode offline frontend/dist-demo
+```
+
+Build the exact opt-in artifact, without making any requests:
+
+```powershell
+$env:DEMO_INFERENCE_ORIGIN = "https://ai-incident-triage-gemini.onrender.com"
+npm --prefix frontend run build:demo:live
+Remove-Item Env:DEMO_INFERENCE_ORIGIN
+python scripts/verify_demo_artifact.py --mode live-gemini frontend/dist-demo
+```
+
+Do not use actual provider or database secrets as build variables. A local
+preview of the production-origin artifact cannot make successful inference
+from localhost (Render CORS is restricted to the Pages origin); for routine
+interactive testing use the loopback fixture procedure below. The verifier
+checks strict CSP (offline `connect-src 'none'`, live only the verified HTTPS
+origin) and absence/presence of the compiled endpoint as appropriate.
+
+### Explicit hosted release
+
+1. Only after approval, push the feature branch, not main:
    ```powershell
-   $env:DEMO_INFERENCE_ORIGIN = "https://YOUR-SERVICE.onrender.com"
-   npm --prefix frontend run build:demo
-   Remove-Item Env:DEMO_INFERENCE_ORIGIN
+   git push origin feature/live-gemini-demo
    ```
-   CSP changes only for that exact origin. Confirm no key or DSN in the
-   artifact. Keep the existing Pages deployment until separately approved
-   publication. The existing Pages workflow builds main without this
-   variable; it has not been modified. Test both viewports and all scenario
-   citations, abstention, fallback and review before any release.
+   Wait for Foundation checks to pass on the exact new checkpoint. Confirm
+   GitHub Pages continues serving the stable artifact before dispatch and the
+   existing Render deployment retains the verified CA configuration,
+   `DEMO_FREE_TIER_CONFIRMED=1` and diagnostic-only mode off. Recheck the
+   dedicated project is unbilled; do not redeploy the already verified backend.
+2. Check GitHub Settings > Pages uses **GitHub Actions** as its source and
+   the `github-pages` deployment environment permits the exact feature branch
+   as well as main. If it is protected for main only, stop and obtain separate
+   explicit approval for that narrow allowlist change; retain existing
+   protection/review controls. Do not bypass or weaken branch restrictions.
+3. Manually dispatch the existing **Publish static portfolio demo** workflow
+   on `feature/live-gemini-demo`, selecting `release_mode=live-gemini` and
+   `confirm_live_publication=true`. Equivalent authenticated GitHub CLI:
+   ```powershell
+   gh workflow run portfolio-pages.yml --repo Tejahk/AI-Incident-Triage --ref feature/live-gemini-demo -f release_mode=live-gemini -f confirm_live_publication=true
+   ```
+   The workflow has no automatic trigger; both feature-branch and explicit
+   input checks must pass for live build/deploy. The build pins the verified
+   HTTPS endpoint, runs frontend tests and verifies the artifact policy.
+   If GitHub does not expose the new branch-specific dispatch inputs (the
+   existing workflow is registered on stable main), or deployment protection
+   blocks the job, stop. Do not merge, alter stable main or move its tag to
+   work around the restriction. The hosted dispatch is not yet verified.
+4. Review the run, exact commit, test and policy results, Pages deployment
+   URL and absence of secrets in the artifact. On the public portfolio URL,
+   check the simulated banner, navigation, scenario replay/reset, input
+   labels, keyboard citation focus and human review at 1440x900 and mobile.
+   Do not click Request Gemini analysis until a consuming request is separately
+   authorized; existing verified live HTTP results remain the evidence for
+   genuine inference. For a live smoke, use only one predefined scenario and
+   reconcile one additional reservation with the owner without resetting quota.
+5. Keep Render and Neon on Free, no payment or paid infrastructure. Leave
+   the experimental branch separate. GitHub Pages currently remains unchanged.
 
 ## Diagnose the deployed 503 without consuming quota
 
-### Evidence and limits
+### Evidence and limits (historical diagnostic checkpoint)
+
+The operator subsequently resolved the trust issue and verified hosted
+inference as recorded above. Use this non-consuming procedure only if a
+future failure requires diagnosis; the following describes the earlier 503.
 
 The operator reports direct PostgreSQL login with `verify-full`, system
 roots and required channel binding, a rotated runtime password and EXECUTE
@@ -314,7 +424,7 @@ installed:
 
 ```powershell
 $env:DEMO_INFERENCE_ORIGIN = "http://127.0.0.1:8093"
-npm --prefix frontend run build:demo
+npm --prefix frontend run build:demo:live
 Remove-Item Env:DEMO_INFERENCE_ORIGIN
 python scripts/verify_live_demo.py --confirm-disposable --artifact frontend/dist-demo --backend-python backend/.venv/Scripts/python.exe
 ```
@@ -339,9 +449,24 @@ requested in chat.
   revoke the dedicated key in AI Studio. Verify requests cannot reach the
   provider. Remove/rotate its quota DSN as appropriate without clearing the
   durable ledger if the service may resume. Do not touch production keys.
-- Restore the network-free artifact from the verified stable checkpoint
-  (remove `DEMO_INFERENCE_ORIGIN`). On approval, republish the existing Pages
-  workflow from the verified stable main if it still points to the baseline;
-  otherwise use the saved exact stable artifact through the approved release
-  procedure. Do not force-push main, move the stable tag, or modify production
-  databases. Confirm stable mock simulation, citations and human review work.
+- Immediate service-side stop: suspend the isolated Render service or set
+  `DEMO_FREE_TIER_CONFIRMED=0` and manually redeploy. Cached live frontend
+  artifacts then fall back deterministically; revoke the dedicated key if
+  necessary. Preserve the ledger. Cancel any pending experimental publication
+  before restoring Pages (do not cancel an already-completed deployment).
+- Offline frontend rollback: verify main points to `86f77ca`, then dispatch
+  its existing offline-only Pages workflow (no inference-origin variable):
+  ```powershell
+  git fetch origin main
+  git rev-parse origin/main
+  gh workflow run portfolio-pages.yml --repo Tejahk/AI-Incident-Triage --ref main
+  ```
+  On a future workflow version with dispatch inputs, explicitly use
+  `release_mode=offline`, `confirm_live_publication=false`. Do not run the
+  rollback if main has diverged from the accepted stable baseline; instead
+  use the saved exact stable artifact via an approved release procedure.
+  Verify Pages publishes the stable checkpoint, hard reload and inspect
+  `connect-src 'none'`, deterministic simulation, citations, human review,
+  and no request to Render. If the feature branch was allowed in the Pages
+  environment, remove that allowance after rollback. Never force-push main,
+  move the stable tag or modify production databases.

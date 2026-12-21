@@ -8,3 +8,7 @@ export type Run = {
   job_state: string; incident_id: number | null;
 };
 export type AuditEntry = { incident_id: number; action: string; actor: string; recorded_at: string; details: unknown };
+
+// The browser deadline includes free-host wake-up plus the bounded API request.
+export const PUBLIC_DEMO_PROVIDER = 'gemini-public-experimental';
+export const PUBLIC_DEMO_TIMEOUT_MS = 110_000;

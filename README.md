@@ -10,10 +10,11 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
 ### Portfolio and quick navigation
 
 - **[Public portfolio demo](https://tejahk.github.io/AI-Incident-Triage/):**
-  the Phase 6 publication was confirmed on GitHub Pages. Phase 7 adds an
-  interactive, deterministic browser-only experience; its updated publication
-  is pending. No credentials, backend or model calls are needed. Follow the
-  [free static demo instructions](docs/DEPLOYMENT.md#static-demo-lightweight-public-option).
+  accepted Phase 7 interactive, deterministic browser-only experience. No
+  credentials, backend or model calls are needed. The separate experimental
+  branch prepares optional scenario-only Gemini inference via an operator-
+  verified Render Free backend; **not yet published**. See the [live demo
+  verification, opt-in release and rollback guide](docs/LIVE_GEMINI_DEMO.md).
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
 - **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
@@ -44,8 +45,9 @@ persisted (99.7%), 499.40 requests/s, 8.67 ms p95, no accepted-event loss
 in that bounded simulated INFO-log workload. Phase 5 model results and
 non-independent AI-assisted grading are operator-reported on a small constrained
 synthetic corpus. Neither establishes production capacity or universal
-accuracy/safety. Phase 6 hosted Docker smoke and static Pages deployment passed; optional
-private TLS startup and updated Phase 7 hosted verification remain pending. See the [full evidence](docs/VERIFICATION.md).
+accuracy/safety. Phase 6 hosted Docker smoke and Phase 7 stable CI,
+Pages publication and manual citation acceptance passed (operator reports).
+See the [full evidence](docs/VERIFICATION.md) and [current project status](PROJECT_STATUS.md).
 
 ### Explore the product
 

@@ -1,18 +1,31 @@
 import type { Analysis } from '../src/workspace/InvestigationPanel';
+import { PUBLIC_DEMO_TIMEOUT_MS } from '../src/workspace/types';
 
 export type InferenceConfig = { origin: string; fixtureHash: string };
 type Result = NonNullable<Analysis['result']>;
 type PublicOutcome = Pick<Analysis, 'inference_kind'|'status'|'result'|'evidence'|'model'|'latency_ms'|'input_tokens'|'output_tokens'|'provider_attempts'>;
 
-const unavailable: Record<string,string> = {
-  quota_exhausted: 'Daily demonstration quota reached.',
-  rate_limited: 'The demonstration is rate limited. Try again later.',
-  busy: 'Another demonstration request is running.',
-  provider_quota_exhausted: 'Provider quota exhausted.',
-  invalid_structured_output: 'Provider response failed validation.',
-  disabled: 'Live inference is disabled.',
-};
-const invalid = () => new Error('Live response unavailable or invalid.');
+const messages = {
+  quota_exhausted: 'The shared quota of 5 admissions per rolling 24 hours is exhausted.',
+  rate_limited: 'A live admission is allowed at most once per minute. Please wait before requesting again.',
+  busy: 'Another live request is running. Please try again later.',
+  provider_quota_exhausted: 'Gemini free-tier quota is exhausted.',
+  invalid_structured_output: 'The model response failed server-side validation.',
+  provider_timeout: 'Gemini did not respond within the server deadline.',
+  provider_unavailable: 'Gemini is temporarily unavailable.',
+  unavailable: 'The live service is unavailable. It may still be waking up.',
+  disabled: 'Live inference is currently disabled.',
+  request_timeout: 'The live request reached its 110-second deadline, including Render wake-up time.',
+  cancelled: 'The live request was cancelled.',
+  network_error: 'Could not connect to the live service. Check connectivity or try again later.',
+  invalid_response: 'The live response did not match the validated scenario contract.',
+} as const;
+type FailureCode = keyof typeof messages;
+export class LiveInferenceError extends Error {
+  constructor(code: FailureCode) { super(messages[code]); this.name = 'LiveInferenceError'; }
+}
+const invalid = () => new LiveInferenceError('invalid_response');
+const aborted = (signal: AbortSignal) => new LiveInferenceError(signal.reason?.name === 'TimeoutError' ? 'request_timeout' : 'cancelled');
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const shortText = (value:unknown): value is string => typeof value==='string' && value.length>0 && value.length<=600;
 const count = (value:unknown): value is number|null => value===null || (Number.isSafeInteger(value) && Number(value)>=0);
@@ -37,23 +50,35 @@ async function boundedJson(response:Response):Promise<unknown>{
 export async function liveInference(config: InferenceConfig, scenario: string,
                                     events: {id:number;source:string;kind:string}[],
                                     signal?: AbortSignal|null): Promise<PublicOutcome> {
-  const res=await fetch(config.origin+'/v1/analyze',{
-    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scenario}),
-    signal:signal??AbortSignal.timeout(25000), cache:'no-store', credentials:'omit',
-    redirect:'error', referrerPolicy:'no-referrer',
-  });
+  // Allow a free-host cold start without unbounded waiting or automatic retry.
+  const deadline=AbortSignal.timeout(PUBLIC_DEMO_TIMEOUT_MS);
+  const requestSignal=signal?AbortSignal.any([signal,deadline]):deadline;
+  let res:Response;
+  try {
+    res=await fetch(config.origin+'/v1/analyze',{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scenario}),
+      signal:requestSignal, cache:'no-store', credentials:'omit',
+      redirect:'error', referrerPolicy:'no-referrer',
+    });
+  } catch {
+    throw requestSignal.aborted?aborted(requestSignal):new LiveInferenceError('network_error');
+  }
   if(!res.ok){
     let code:unknown;
-    try {const data=await boundedJson(res);if(object(data))code=data.error;} catch { /* non-JSON cold-start response */ }
-    throw new Error(typeof code==='string' && Object.hasOwn(unavailable,code) ? unavailable[code] : 'Live inference unavailable.');
+    try {const data=await boundedJson(res);if(object(data))code=data.error;}
+    catch {if(requestSignal.aborted)throw aborted(requestSignal);}
+    // Never surface arbitrary response bodies, URLs or provider error text.
+    throw new LiveInferenceError(typeof code==='string' && Object.hasOwn(messages,code)?code as FailureCode:res.status===429?'rate_limited':'unavailable');
   }
-  const raw=await boundedJson(res);
+  let raw:unknown;
+  try {raw=await boundedJson(res);}
+  catch {throw requestSignal.aborted?aborted(requestSignal):invalid();}
   if(!object(raw)||raw.scenario!==scenario||raw.fixture_hash!==config.fixtureHash||
      !object(raw.result)||!Array.isArray(raw.evidence)||raw.evidence.length!==events.length||
      !count(raw.latency_ms)||!count(raw.input_tokens)||!count(raw.output_tokens)) throw invalid();
   const model=raw.inference_kind==='model';
   if(model ? raw.provider_attempts!==1 || typeof raw.model!=='string' || !/^gemini-[A-Za-z0-9._:-]{1,93}$/.test(raw.model) :
-      raw.inference_kind!=='none'||raw.status!=='abstained'||raw.model!==null||raw.provider_attempts!==0) throw invalid();
+      raw.inference_kind!=='none'||raw.status!=='abstained'||raw.model!==null||raw.provider_attempts!==0||raw.input_tokens!==null||raw.output_tokens!==null) throw invalid();
   const aliases=new Map<string,string>();
   const evidence=raw.evidence.map((e,index)=>{
     const source=events[index];

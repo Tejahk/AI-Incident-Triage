@@ -1074,3 +1074,62 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   behavior, genuine inference and new hosted CI unverified. Do not enable
   inference until reviewed. No remote push/deploy, main merge, tag movement,
   billing or public frontend publication by this agent.
+
+### Opt-in recruiter Gemini demo release candidate (2026-12-21)
+
+- Resumed `feature/live-gemini-demo` at `0a53a6c`; stable local main remains
+  `86f77ca` (operator-confirmed `phase7-stable`), existing Pages unchanged.
+  Operator verified Render Free Singapore, Neon Free persistence, all hosted
+  diagnostics after setting `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`,
+  dedicated unbilled Gemini Free-tier project and two genuine Gemini 3.5
+  Flash-Lite HTTP 200 responses (9,399 ms and 2,321 ms; reported 493 input / 198
+  output tokens, one attempt each). Quota survived redeployment; immediate
+  subsequent request returned 429 `rate_limited`; owner reconciled exactly
+  two reservations. Historical measurements, not an SLA, independently
+  repeated inference or a universal accuracy claim. No extra live quota
+  consumed here. Actual hosted non-consuming OPTIONS: allowed Pages origin
+  200 and exact CORS header; untrusted origin 400 with no allow-origin;
+  neither allowed credentials.
+- Existing public scenario-only frontend integrated with the verified exact
+  Render origin through a separate `build:demo:live` command. Default build
+  ignores a stale inference-origin environment value and remains offline.
+  Demo Vite config does not forward environment variables. Explicit
+  Request Gemini analysis only, accessible waiting/status feedback and a
+  bounded 110-second browser deadline for cold starts (server/provider
+  deadlines unchanged). Fixed safe fallback reasons cover quota, cooldown,
+  busy, provider errors, timeout, network and invalid response. Genuine
+  inference, local abstention (model not invoked), and deterministic mock
+  visibly distinct. Actual metadata/citations and local review preserved.
+  No backend, quota SQL, authentication, origin isolation, provider
+  validation or protected-mode behavior changed; no retries or recovery
+  execution. Global 5/rolling 24h and 1/min unchanged.
+- Manual-only Pages workflow prepared on feature branch: live release must
+  choose `release_mode=live-gemini` and `confirm_live_publication=true` on
+  `feature/live-gemini-demo`; verified endpoint pinned, no build secrets,
+  frontend regression and strict artifact policy gate. Main's accepted
+  offline release is the immediate rollback. Updated README and
+  [publication/rollback guide](docs/LIVE_GEMINI_DEMO.md). No push, deploy,
+  merge, tag mutation, billing or quota ledger modification by this agent.
+- Final regression: 139/139, zero skips (backend 81 with disposable
+  PostgreSQL 17.12, frontend 34, collector 2, deployment/artifact helper 3,
+  Python benchmark harness 14, Node scheduler 5). Frontend suite passed
+  repeated CI-mode runs. Production private UI, default offline demo,
+  pinned live demo and loopback opt-in builds passed. Offline CSP connect-src
+  none even with stale Render origin; live CSP exact HTTPS origin, rejected
+  unapproved Render hostname; secret/DSN/Vite env canaries absent from
+  artifacts. Historical portfolio asset check passed.
+- Chromium 158 loopback fixture checks passed 1440x900, 400x689 and 440x956:
+  all three scenarios, no page-load requests, accessible loading feedback,
+  only scenario-ID POST and no auth/cookie/referrer, model-shaped validated
+  response, keyboard hypothesis and repeated recommendation citations with
+  exact focus/payload, human review and quota fallback; no CSP violations,
+  unexpected traffic, script errors or viewport overflow. Visual inspection
+  passed. Offline rollback artifact browser checks at 1440x900 and 400x689
+  passed mock analysis, citation, review and zero external requests. Browser
+  provider transport was stubbed; screenshot metadata is not genuine inference.
+- Remaining: explicitly approved feature push, hosted Foundation checks,
+  verify branch-specific manual Pages dispatch and environment branch
+  permission, approved publication, public browser acceptance and any
+  separately authorized live smoke. If GitHub restricts dispatch inputs or
+  environment to main, stop for approval; do not bypass or merge. Stable
+  demo and verified backend remain unchanged.
