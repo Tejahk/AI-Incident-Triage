@@ -4,5 +4,8 @@ import ProductWorkspace from '../src/workspace/ProductWorkspace';
 import { createDemoClient } from './demoClient';
 import '../src/styles.css';
 
-const client=createDemoClient();
-createRoot(document.getElementById('root')!).render(<StrictMode><ProductWorkspace client={client} origin="simulated" demo/></StrictMode>);
+declare const __DEMO_INFERENCE_ORIGIN__: string;
+declare const __DEMO_FIXTURE_HASH__: string;
+const experimental=Boolean(__DEMO_INFERENCE_ORIGIN__);
+const client=createDemoClient(experimental?{origin:__DEMO_INFERENCE_ORIGIN__,fixtureHash:__DEMO_FIXTURE_HASH__}:undefined);
+createRoot(document.getElementById('root')!).render(<StrictMode><ProductWorkspace client={client} origin="simulated" demo experimentalInference={experimental}/></StrictMode>);

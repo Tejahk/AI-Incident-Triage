@@ -1,0 +1,213 @@
+# Experimental public Gemini demo
+
+**Status:** feature branch only; not deployed, merged, billed or genuinely
+inferred in this milestone. The accepted release is `phase7-stable` at
+`86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`. Its public demo stays unchanged.
+
+## Hosting feasibility (official documentation checked 2026-12-21)
+
+| Service | Documented free scope | Decision |
+| --- | --- | --- |
+| [Render Free web services](https://render.com/docs/free) | Managed TLS, 750 free instance hours per workspace/month, idle spin-down after 15 minutes; wake can take about one minute. Ephemeral filesystem; free Render Postgres expires after 30 days. Bandwidth/build overages are billed if a payment method is added; without one, service/builds are suspended instead. | Dedicated payment-method-free workspace, one Free Python web service, no disk, no keepalive. Do not use Render's temporary database or a paid plan. |
+| [Neon Free](https://neon.com/docs/introduction/plans) | $0/month, 100 CU-hours, 1 GB PostgreSQL storage and 5 GB network transfer per project/month; free compute suspends at quota, data is not deleted. | Separate quota-only project and direct TLS connection. No main database, paid upgrade, AI Gateway or browser Data API. |
+| [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) | Standard `gemini-3.5-flash-lite` input/output free of charge on the Free tier. Free-tier content may be used to improve Google's products. | Existing fixed Gemini adapter, sanitized fixture evidence only. Never enable billing, tools, grounding, or paid tiers. |
+| [Model capabilities](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) and [structured outputs](https://ai.google.dev/gemini-api/docs/structured-output) | Model supports structured outputs; only a subset of JSON Schema is enforced by the provider. | Retain local strict schema, citation and diagnostic-option validation. |
+| [Rate limits](https://ai.google.dev/gemini-api/docs/rate-limits), [regions](https://ai.google.dev/gemini-api/docs/available-regions), [Render regions](https://render.com/docs/regions) | Free active projects may require verification; current limits are project/account-dependent and not guaranteed. India and Singapore are listed, and Render provides Singapore region. | Confirm the dedicated project's unbilled Free tier and active model quota in AI Studio before enabling. Select Singapore where available; no region bypass. |
+
+Public documentation establishes a feasible no-billing configuration, not an
+account-specific entitlement, availability guarantee or SLA. No account was
+created, paid feature enabled or service deployed in this milestone. If any
+provider requires payment details, paid plan, unavailable region or project
+verification the operator cannot complete, stop and retain the stable demo.
+
+## Security architecture
+
+```mermaid
+flowchart LR
+    A[Static demo / GitHub Pages] -->|Explicit POST scenario only| B[Isolated demo FastAPI]
+    B -->|Reserve before provider| C[(Dedicated Neon quota DB)]
+    B -->|Sanitized fixed snapshot| D[Gemini generateContent]
+    D -->|Strict validation| B
+    B -->|Validated result + fixture hash| A
+    A --> E[Local timeline and human review]
+    B -.failure / quota.-> F[Deterministic mock fallback]
+    F --> A
+```
+
+- Only `POST /v1/analyze` accepts `{"scenario":"db_timeout"}`,
+  `memory_pressure` or `service_cascade`. JSON is strict, duplicates,
+  extra fields, query parameters, compressed bodies and bodies over 256 bytes
+  are rejected; body deadline is 3 seconds. No operator/collector/production
+  endpoints, arbitrary prompts, telemetry, credentials or reviews sent.
+- The server reads the same committed fixture as the default simulator,
+  constructs 1-based synthetic event positions, minimizes evidence using
+  existing pseudonymization/signals, and checks sufficient diagnostic support.
+  Input prompt, options and schema have a 12,000-byte ceiling. One fixed
+  candidate, one provider attempt, 1,800 output-token limit, 15-second
+  provider deadline and 23-second outer service deadline. No tools, raw
+  logs, automatic retries or executable recovery actions. Output must pass
+  the existing strict grounded/citation/credential/command validation.
+- The browser checks scenario and SHA-256 newline-normalized fixture identity, metadata,
+  bounded response (64 KiB), evidence order/kind/service and citation membership
+  before mapping fixture positions to its own exact session event IDs. React
+  renders text, not provider HTML; local human review remains advisory and
+  is never transmitted. Model metadata is populated only from the validated
+  server response. Local abstentions and deterministic fallback are not model
+  inference. An unsuccessful live attempt can still consume quota.
+- One in-process operation at a time (server connection limit eight). The
+  dedicated direct PostgreSQL connection takes a nonwaiting session advisory
+  lock spanning inference; the transaction function atomically commits a
+  reservation before any model request. At most **5 admissions in a rolling
+  24 hours**, at most **1 admission per 60 seconds** across all scenarios,
+  browsers, workers, replicas and restarts. Commit is never refunded on
+  provider error, timeout, cancellation or crash. DB failure/lock contention
+  fails closed; no in-memory quota fallback. Old records are pruned by the
+  function; no names, prompts, IP addresses, tokens or telemetry are stored.
+  Use the same intact quota database for every instance and deployment.
+- TLS with hostname verification and channel binding for the direct Neon
+  connection ([official guidance](https://neon.com/docs/connect/connect-securely)).
+  Runtime role can execute the security-definer reservation function only,
+  not edit/reset the ledger. No runtime migrations or schema initialization.
+  Secrets exist only in Render server-side environment; no logging provider
+  or database exception contents. App is disabled unless explicitly configured.
+- CORS allows one exact origin, no credentials, and checks Origin again for
+  POST. The opt-in build's CSP permits only its exact inference origin
+  (otherwise `connect-src 'none'`); fetch omits credentials, redirects and
+  referrer. CORS is **not authentication**: non-browser callers can spoof
+  Origin and exhaust the tiny shared quota. GitHub Pages origins are shared
+  across that account's repository paths. No claim of bot/DDoS immunity.
+  Provider-side activity may outlast a client timeout; the durable reservation
+  and cooldown still apply, and the session lock bounds active local calls.
+  A malicious visitor may deny inference to others by exhausting the quota.
+  Cold starts, quotas, free hosting suspension, invalid results and network
+  failures fall back to the existing deterministic mock; no automatic retry.
+- Free-tier status cannot be inferred from an API key or enforced by app
+  code. The operator must retain an **unbilled dedicated project** and
+  immediately disable the service if billing/tier changes. The confirmation
+  flag is only an operator assertion, not automatic billing verification.
+  Never reuse a production key/database or enable billing. Free hosting is
+  not production-grade availability, and model selection from constrained
+  leads is not proof of root cause or universal safety.
+
+## Import the experimental checkpoint
+
+From the existing clean local checkout, import only the feature branch from
+the verified downloaded bundle. Do not merge it into main:
+
+```powershell
+git status --short
+git bundle verify "$HOME\Downloads\AI-Incident-Triage-live-gemini-demo.bundle"
+git fetch "$HOME\Downloads\AI-Incident-Triage-live-gemini-demo.bundle" refs/heads/feature/live-gemini-demo:refs/heads/feature/live-gemini-demo
+git switch feature/live-gemini-demo
+git log -1 --oneline
+```
+
+Stop on a dirty tree or divergent local branch. The bundle tip identifies the
+experimental commit; main and the stable tag stay on their verified baseline.
+
+## Deployment instructions (only after explicit approval)
+
+1. In AI Studio, make a separate project on the Free tier with no billing
+   account linked. Check active `gemini-3.5-flash-lite` quota can support the
+   5/24h and 1/min application ceilings (reduce the app quotas if needed).
+   Create a dedicated authorization key restricted to the Generative
+   Language API (see [Google key security](https://ai.google.dev/gemini-api/docs/api-key)).
+   Do not grant it unrelated service-account privileges. Keep it in secure
+   server-side secret storage; never paste it into chat, UI, code, build
+   variables, command histories, screenshots or logs.
+2. In a fresh Neon **Free** project, use a dedicated database and owner
+   connection with TLS. Apply `backend/app/public_demo/quota.sql` exactly
+   once. Do not re-create the schema, restore stale snapshots or reset
+   quota on redeploy. From the owner SQL console or psql create a least-
+   privileged login (do not use a Console-created elevated role):
+   ```sql
+   CREATE ROLE demo_runtime LOGIN;
+   GRANT USAGE ON SCHEMA demo_quota TO demo_runtime;
+   GRANT EXECUTE ON FUNCTION demo_quota.reserve() TO demo_runtime;
+   ```
+   Set its password through an approved secure prompt (psql
+   `\password demo_runtime`); do not put an actual password in SQL history.
+   Grant CONNECT to the dedicated database if needed. Check the role is not
+   a schema/table owner, superuser or member of an elevated role and cannot
+   select, insert, update or delete `demo_quota.admissions`. Its direct DSN
+   must use `sslmode=verify-full&sslrootcert=system&channel_binding=require`
+   (libpq 16+); code enforces these options. Do not use a transaction-pooler
+   endpoint because the session lock must span the provider call. Do not
+   enable the Neon Data API.
+3. Create one isolated Render **Free** Python web service in a
+   payment-method-free workspace. Use feature branch `feature/live-gemini-demo`,
+   root directory `backend`, build command `pip install -r requirements.txt`,
+   and start command:
+   ```sh
+   uvicorn app.public_demo.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --limit-concurrency 8 --timeout-keep-alive 5 --no-access-log
+   ```
+   Configure only server secrets `DEMO_GEMINI_API_KEY` and
+   `DEMO_QUOTA_DSN`, plus `DEMO_ALLOWED_ORIGIN=https://tejahk.github.io`.
+   Leave `DEMO_FREE_TIER_CONFIRMED=0` until the account-specific Free tier
+   and active quota are verified. Set it to `1` only after confirmation.
+   No privileged tokens, application database, production env file, automatic
+   paid upgrade, public operations app or paid Render database. The endpoint
+   uses no service health check that calls Gemini. If free hosting cannot be
+   selected without payment, stop. Use Render's private server environment
+   settings ([environment variables](https://render.com/docs/environment-variables)).
+4. Before public UI deployment, test one sanitized scenario with a bounded
+   manual request from the authorized operator (no key in the browser), verify
+   actual model metadata and citations, confirm DB reservation survives a
+   service restart and second immediate request is rejected, and check AI
+   Studio usage remains Free. Do not send more requests to bypass quota.
+   Deploy/publish nothing if genuine inference is not verified. A failed
+   request is not proof of inference.
+5. The default `npm --prefix frontend run build:demo` remains offline.
+   For a separately approved experimental artifact, use only the actual
+   Render HTTPS origin (no path and no key):
+   ```powershell
+   $env:DEMO_INFERENCE_ORIGIN = "https://YOUR-SERVICE.onrender.com"
+   npm --prefix frontend run build:demo
+   Remove-Item Env:DEMO_INFERENCE_ORIGIN
+   ```
+   CSP changes only for that exact origin. Confirm no key or DSN in the
+   artifact. Keep the existing Pages deployment until separately approved
+   publication. The existing Pages workflow builds main without this
+   variable; it has not been modified. Test both viewports and all scenario
+   citations, abstention, fallback and review before any release.
+
+## Local verification without real calls
+
+Default builds and regression use the same existing tests. The separate
+browser fixture (no credentials, no real model API, loopback only) can be
+reproduced from repository root, with Playwright/Chromium and backend deps
+installed:
+
+```powershell
+$env:DEMO_INFERENCE_ORIGIN = "http://127.0.0.1:8093"
+npm --prefix frontend run build:demo
+Remove-Item Env:DEMO_INFERENCE_ORIGIN
+python scripts/verify_live_demo.py --confirm-disposable --artifact frontend/dist-demo --backend-python backend/.venv/Scripts/python.exe
+```
+
+On Linux use `backend/.venv/bin/python` (default). Pass `--chromium` if using
+a separately installed browser. The browser harness returns deliberately
+stubbed provider transport metadata and uses a fixture quota; actual quota
+atomicity, restart retention and role privileges are separately tested with
+disposable PostgreSQL (`RUN_DB_INTEGRATION=1`). Neither is genuine inference.
+For genuine free-tier testing the operator must provision and authorize the
+dedicated unbilled project and quota DB as above, and use a private loopback
+run or explicitly approved service. No credentials or account changes are
+requested in chat.
+
+## Rollback and shutdown
+
+- Stable main and `phase7-stable` tag are untouched. To inspect stable locally,
+  first ensure no uncommitted work and then `git switch --detach phase7-stable`.
+  To keep experimenting use `git switch feature/live-gemini-demo`.
+- To disable an experimental deployment, set `DEMO_FREE_TIER_CONFIRMED=0`,
+  stop/suspend the isolated Render service, remove its Gemini secret and
+  revoke the dedicated key in AI Studio. Verify requests cannot reach the
+  provider. Remove/rotate its quota DSN as appropriate without clearing the
+  durable ledger if the service may resume. Do not touch production keys.
+- Restore the network-free artifact from the verified stable checkpoint
+  (remove `DEMO_INFERENCE_ORIGIN`). On approval, republish the existing Pages
+  workflow from the verified stable main if it still points to the baseline;
+  otherwise use the saved exact stable artifact through the approved release
+  procedure. Do not force-push main, move the stable tag, or modify production
+  databases. Confirm stable mock simulation, citations and human review work.

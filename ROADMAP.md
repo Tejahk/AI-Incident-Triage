@@ -9,7 +9,7 @@
 | 4 | Evidence-grounded AI assistance, safe failure behavior and human review | Accepted for verified scope; genuine simulated Gemini, CI and bounded hosted benchmarks passed; see PROJECT_STATUS.md for limitations |
 | 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Accepted for verified scope; Foundation checks passed; operator-reported constrained Gemini evaluation and non-independent AI-assisted grading recorded; see PROJECT_STATUS.md for limitations |
 | 6 | Deployment, end-to-end verification and portfolio documentation | Accepted for verified scope; hosted Docker smoke and static Pages publication passed; optional private TLS pending |
-| 7 | Interactive simulator, service topology, evaluation dashboard, unified enterprise UI, deterministic public demo | Implemented; 55a8b00 Foundation and Pages passed; public manual verification recorded. Citation stabilization checkpoint awaiting its own hosted CI, redeployment and manual acceptance |
+| 7 | Interactive simulator, service topology, evaluation dashboard, unified enterprise UI, deterministic public demo | Accepted for verified scope; 86f77ca tagged phase7-stable; hosted CI/Pages and operator-reported citation verification passed |
 
 Phase 5 is accepted for the documented scope; Phase 6 was explicitly approved and is implemented for the locally verified scope. No public live operator deployment or production acceptance is claimed. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.
 
@@ -34,3 +34,13 @@ recommendation citations (including repeats, keyboard, exact payload and
 mobile focus), then record acceptance and tag that exact verified commit.
 No genuine public Gemini inference or deployment infrastructure changes are
 approved as part of this stabilization.
+
+
+### Isolated public Gemini experiment (approved development only)
+
+Branch `feature/live-gemini-demo` starts from the accepted Phase 7 tag.
+The opt-in isolated inference service and local quota/validation tests are
+separate from the stable demo. See [feasibility, security, deployment and
+rollback](docs/LIVE_GEMINI_DEMO.md). Account-specific Free-tier authorization,
+genuine inference and any hosted publication remain pending explicit
+approval/verification. No main merge, stable tag movement or billing.

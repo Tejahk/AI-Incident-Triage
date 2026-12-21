@@ -7,7 +7,7 @@ type Hypothesis = { cause: string; reasoning: string; uncertainty: string; evide
 type Recommendation = { action: string; rationale: string; evidence_ids: number[] };
 export type Analysis = {
   id: number; provider: string; requested_model: string; model: string | null;
-  status: string; inference_kind: 'none' | 'mock' | 'model'; error_code: string | null;
+  fallback_reason?: string; status: string; inference_kind: 'none' | 'mock' | 'model'; error_code: string | null;
   result: { decision: string; uncertainty: string; hypotheses: Hypothesis[]; recommendations: Recommendation[] } | null;
   evidence: { event_id: number; service: string; kind: string }[];
   latency_ms: number | null; input_tokens: number | null; output_tokens: number | null; provider_attempts: number;
@@ -57,7 +57,7 @@ function AnalysisContent({ client, incidentId, onCitation }: { client: OpsClient
   async function generate() {
     setBusy(true); setError('');
     try {
-      const row = await client<Analysis>( path, { method: 'POST', signal: AbortSignal.timeout(10000) });
+      const row = await client<Analysis>( path, { method: 'POST', signal: AbortSignal.timeout(history?.configured_provider === 'gemini-public-experimental' ? 25000 : 10000) });
       setSelected(row.id); setCursor(null); setNotes(''); refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to queue analysis'); }
     finally { setBusy(false); }
@@ -81,13 +81,15 @@ function AnalysisContent({ client, incidentId, onCitation }: { client: OpsClient
       {refreshing ? (history ? 'Refreshing analysis history… ' : 'Loading analysis history… ') : loadError ? 'Refresh failed. ' : ''}
       {lastRefreshed ? <>Last refreshed: <time dateTime={lastRefreshed.toISOString()}>{lastRefreshed.toLocaleString()}</time></> : 'Not refreshed yet.'}
     </p>
-    {history && <p className="scope-note">{history.enabled ? 'Configured provider: ' + history.configured_provider + (history.configured_provider === 'mock' ? ' (mock, no model inference)' : '') : 'Analysis is disabled for this origin.'}</p>}
+    {history?.configured_provider === 'gemini-public-experimental' && <p className="scope-note">Experimental Gemini requests send only a scenario identifier. The server uses sanitized synthetic evidence. Quotas apply; deterministic fallback is labeled.</p>}
+    {history && <p className="scope-note">{history.enabled ? 'Configured provider: ' + (history.configured_provider === 'gemini-public-experimental' ? 'Gemini (experimental)' : history.configured_provider) + (history.configured_provider === 'mock' ? ' (mock, no model inference)' : '') : 'Analysis is disabled for this origin.'}</p>}
     {loadError && <p role="alert">{loadError}</p>}
     {error && <p role="alert">{error}</p>}
     {!history ? null : history.items.length === 0 ? <p>No analysis requests on this page.</p> : <>
       <div className="analysis-history"><label>Analysis history<select value={row?.id ?? ''} onChange={e => { setSelected(Number(e.target.value)); setNotes(''); }}>{history.items.map(item => <option value={item.id} key={item.id}>#{item.id} · {item.status} · {new Date(item.created_at).toLocaleString()}</option>)}</select></label><button className="secondary" disabled={cursor === null} onClick={() => { setCursor(null); setSelected(null); setNotes(''); }}>Latest</button><button className="secondary" disabled={history.next_cursor === null} onClick={() => { setCursor(history.next_cursor); setSelected(null); setNotes(''); }}>Older</button></div>
       {row && <div className="analysis-result">
         <div className={'origin-banner ' + (row.inference_kind === 'mock' || row.provider === 'mock' ? 'simulated' : 'real')}><strong>{row.inference_kind === 'mock' ? 'MOCK RESPONSE · NO MODEL INFERENCE' : row.inference_kind === 'model' ? 'MODEL INFERENCE · UNVERIFIED HYPOTHESES' : row.provider === 'mock' ? 'MOCK REQUEST · NO MODEL INFERENCE' : 'NO VALIDATED MODEL RESULT'}</strong> {row.status}</div>
+        {row.fallback_reason && <p role="status">Deterministic mock fallback: {row.fallback_reason} A live attempt may have consumed quota.</p>}
         <dl className="analysis-metadata"><div><dt>Model</dt><dd>{row.model ?? row.requested_model}</dd></div><div><dt>Latency</dt><dd>{row.latency_ms === null ? 'Unavailable' : row.latency_ms + ' ms'}</dd></div><div><dt>Tokens in / out</dt><dd>{row.input_tokens ?? 'Unavailable'} / {row.output_tokens ?? 'Unavailable'}</dd></div><div><dt>Provider attempts</dt><dd>{row.provider_attempts}</dd></div><div><dt>Evidence snapshot</dt><dd>{row.evidence.length} records</dd></div></dl>
         {active(row) && <p role="status">Analysis {row.status}. {loadError ? 'Automatic refresh paused; use Refresh analysis to retry.' : 'Refreshing automatically.'}</p>}
         {row.error_code && <p role="alert">Analysis failed: {row.error_code.replaceAll('_', ' ')}. No findings are available.</p>}

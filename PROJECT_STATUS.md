@@ -975,3 +975,54 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   citation verification of the candidate; only after those pass record final
   acceptance and tag the exact verified commit. Docker Engine unavailable
   locally; no new Docker verification claimed.
+
+### Phase 7 acceptance and isolated Gemini experiment (2026-12-21)
+
+- Confirmed GitHub main and `phase7-stable` resolve to
+  `86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`. Hosted
+  [Foundation 50736769263](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50736769263),
+  [Foundation 50737664223](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50737664223)
+  and [Pages 50737014920](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50737014920)
+  succeeded. Operator reports 111/111 regression and public manual citation
+  acceptance. Phase 7 accepted for that verified scope. No changes to
+  main or remote tag.
+- Created local `feature/live-gemini-demo` from that exact checkpoint.
+  Official Render, Neon and Gemini documentation reviewed: isolated Free
+  Python service with durable Free PostgreSQL quota ledger and free-tier
+  Gemini Flash-Lite is feasible conditional on account eligibility and no
+  payment method/billing. See [feasibility and security report](docs/LIVE_GEMINI_DEMO.md).
+  No hosted resources provisioned. No account-specific Free-tier access or
+  genuine inference verified for this experiment.
+- Separate scenario-only FastAPI entry, default-disabled, no production
+  endpoints. Strict 256-byte input, minimized fixture evidence, existing
+  Gemini adapter/grounded validation/abstention, 1 provider attempt,
+  fixed model, 1,800 output tokens and bounded deadlines. Dedicated
+  persistent PostgreSQL reservation function (5 admissions/rolling 24h,
+  1/minute) and session lock for shared concurrency. Fail closed on quota,
+  transport/database failure or invalid output. No quota refunds.
+- Optional demo build accepts only an explicit isolated endpoint origin,
+  CSP exact-origin, no credentials or arbitrary telemetry sent. Default
+  build remains offline. SHA-256 fixture identity and 1-based position
+  mapping preserve session-specific timeline citations and local human
+  review. Explicit model metadata/abstention and deterministic mock fallback.
+- Final local regression: 74/74 backend (actual PostgreSQL 17.12, including
+  persistent quota, concurrent HTTP/DB requests, role access, malformed
+  requests, leakage, failure and abstention), 25/25 frontend, 2/2 collector,
+  2/2 deployment helper, 14/14 Python benchmark harness, 5/5 Node scheduler
+  (122/122, no skips). Live, default static and opt-in experimental production
+  builds passed, archive check passed; server-secret canaries absent from
+  both static artifacts. Experimental CSP restricted to its exact test origin.
+- Existing Phase 6/7 combined authenticated and deterministic browser
+  regression and both SQL gates passed (3/3 Phase 6 and 35/35 simulated
+  Phase 7 events reconciled, no unfinished/dead jobs, no real events).
+  Experimental loopback Playwright checks passed 1440x900, 400x689 and
+  440x956, all three scenario identifiers, exact citation focus/payload,
+  mock transport metadata, local human review and labeled quota fallback.
+  These were provider-response fixtures against the isolated API, not actual
+  inference or hosted acceptance. No heavy benchmark, paid resource,
+  provider request or changes to existing deployment workflows.
+- Next: explicit approval and operator verification of separate unbilled
+  accounts/active model quota and least-privilege quota DB, authorized
+  genuine free-tier synthetic scenario request, reconciliation and hosted
+  acceptance before any publication. Follow documented shutdown/key
+  revocation/frontend rollback. No merge or stable tag movement.
