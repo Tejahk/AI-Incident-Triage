@@ -1,5 +1,5 @@
 import type { Analysis } from '../src/workspace/InvestigationPanel';
-import { PUBLIC_DEMO_TIMEOUT_MS } from '../src/workspace/types';
+import { PUBLIC_DEMO_READY_MS, PUBLIC_DEMO_TIMEOUT_MS } from '../src/workspace/types';
 
 export type InferenceConfig = { origin: string; fixtureHash: string };
 type Result = NonNullable<Analysis['result']>;
@@ -18,14 +18,16 @@ const messages = {
   request_timeout: 'The live request reached its 110-second deadline, including Render wake-up time.',
   cancelled: 'The live request was cancelled.',
   network_error: 'Could not connect to the live service. Check connectivity or try again later.',
+  readiness_timeout: 'The live service did not become ready within the bounded wake-up checks.',
+  readiness_unavailable: 'The live service readiness check was rejected or returned an invalid response.',
   invalid_response: 'The live response did not match the validated scenario contract.',
 } as const;
 type FailureCode = keyof typeof messages;
 export class LiveInferenceError extends Error {
-  constructor(code: FailureCode) { super(messages[code]); this.name = 'LiveInferenceError'; }
+  constructor(code: FailureCode, readonly postSent = true) { super(messages[code]); this.name = 'LiveInferenceError'; }
 }
 const invalid = () => new LiveInferenceError('invalid_response');
-const aborted = (signal: AbortSignal) => new LiveInferenceError(signal.reason?.name === 'TimeoutError' ? 'request_timeout' : 'cancelled');
+const aborted = (signal: AbortSignal, postSent = true) => new LiveInferenceError(signal.reason?.name === 'TimeoutError' ? 'request_timeout' : 'cancelled', postSent);
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const shortText = (value:unknown): value is string => typeof value==='string' && value.length>0 && value.length<=600;
 const count = (value:unknown): value is number|null => value===null || (Number.isSafeInteger(value) && Number(value)>=0);
@@ -46,6 +48,60 @@ async function boundedJson(response:Response):Promise<unknown>{
   } finally {await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
 
+// At most six user-scoped, non-consuming GETs. No polling is scheduled
+// outside the request, and no automatic inference POST retry is possible.
+const READY_DELAYS_MS = [5_000, 10_000, 15_000, 20_000, 20_000] as const;
+const READY_ATTEMPT_MS = 20_000;
+const fetchPolicy = {cache:'no-store', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer'} as const;
+
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(signal.reason); return; }
+    const onAbort = () => { clearTimeout(timer); signal.removeEventListener('abort', onAbort); reject(signal.reason); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal.addEventListener('abort', onAbort, {once:true});
+  });
+}
+
+/** Simple CORS GET wakes the host before the first inference preflight. */
+async function waitForReadiness(config: InferenceConfig, requestSignal: AbortSignal): Promise<void> {
+  const readySignal = AbortSignal.any([requestSignal, AbortSignal.timeout(PUBLIC_DEMO_READY_MS)]);
+  const stopped = () => requestSignal.aborted ? aborted(requestSignal, false) : new LiveInferenceError('readiness_timeout', false);
+  for (let attempt = 0; attempt <= READY_DELAYS_MS.length; attempt++) {
+    if (readySignal.aborted) throw stopped();
+    let res: Response | undefined;
+    const attemptSignal = AbortSignal.any([readySignal, AbortSignal.timeout(READY_ATTEMPT_MS)]);
+    try {
+      // No author-supplied headers or body, so no CORS preflight is needed.
+      res = await fetch(config.origin+'/v1/ready', {method:'GET', signal:attemptSignal, ...fetchPolicy});
+    } catch {
+      // A sleeping Render proxy may return 502 without CORS, which fetch
+      // reports as a network failure. Retry only this quota-free GET.
+      if (readySignal.aborted) throw stopped();
+    }
+    if (readySignal.aborted) throw stopped();
+    if (res) {
+      if (res.status === 200 || res.status === 503) {
+        let data: unknown;
+        try { data = await boundedJson(res); } catch { /* proxy response or interrupted body */ }
+        if (readySignal.aborted) throw stopped();
+        if (!attemptSignal.aborted && res.status === 200) {
+          if (object(data) && data.status === 'ready' && Object.keys(data).length === 1) return;
+          throw new LiveInferenceError('readiness_unavailable', false);
+        }
+        if (res.status === 503 && object(data) && data.error === 'disabled') throw new LiveInferenceError('disabled', false);
+      } else {
+        await res.body?.cancel().catch(()=>{});
+        if (![408, 502, 504].includes(res.status)) throw new LiveInferenceError('readiness_unavailable', false);
+      }
+    }
+    if (attempt < READY_DELAYS_MS.length) {
+      try { await delay(READY_DELAYS_MS[attempt], readySignal); } catch { throw stopped(); }
+    }
+  }
+  throw stopped();
+}
+
 /** Verify fixture identity and map fixture positions to this session's exact event IDs. */
 export async function liveInference(config: InferenceConfig, scenario: string,
                                     events: {id:number;source:string;kind:string}[],
@@ -53,12 +109,13 @@ export async function liveInference(config: InferenceConfig, scenario: string,
   // Allow a free-host cold start without unbounded waiting or automatic retry.
   const deadline=AbortSignal.timeout(PUBLIC_DEMO_TIMEOUT_MS);
   const requestSignal=signal?AbortSignal.any([signal,deadline]):deadline;
+  await waitForReadiness(config, requestSignal);
+  if (requestSignal.aborted) throw aborted(requestSignal, false);
   let res:Response;
   try {
     res=await fetch(config.origin+'/v1/analyze',{
       method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({scenario}),
-      signal:requestSignal, cache:'no-store', credentials:'omit',
-      redirect:'error', referrerPolicy:'no-referrer',
+      signal:requestSignal, ...fetchPolicy,
     });
   } catch {
     throw requestSignal.aborted?aborted(requestSignal):new LiveInferenceError('network_error');

@@ -17,6 +17,7 @@ from app.analysis.provider import ProviderError, mock
 from app.public_demo.main import (DemoSettings, FIXTURE_HASH, MODEL, PUBLIC_ORIGIN,
                                   create_app, scenario_evidence)
 from app.public_demo.quota import PostgresQuota
+from app.public_demo.diagnostics import provider_failed
 
 
 KEY = "AIza" + "fixture-secret-not-a-real-key"
@@ -42,6 +43,74 @@ class PublicDemoTests(unittest.TestCase):
 
     def post(self, scenario="db_timeout"):
         return self.client.post(PATH, json={"scenario": scenario}, headers=HEADERS)
+
+    @patch("app.analysis.provider.post_json", new_callable=AsyncMock)
+    def test_ready_is_quota_free_exact_origin_and_no_cache(self, sender):
+        for _ in range(3):
+            result = self.client.get("/v1/ready", headers=HEADERS)
+            self.assertEqual((result.status_code, result.json()), (200, {"status": "ready"}))
+            self.assertEqual(result.headers["cache-control"], "no-store")
+            self.assertEqual(result.headers["access-control-allow-origin"], PUBLIC_ORIGIN)
+            self.assertNotIn("access-control-allow-credentials", result.headers)
+        for origin in (None, "null", "https://untrusted.example", PUBLIC_ORIGIN + ".evil"):
+            result = self.client.get("/v1/ready", headers={"Origin": origin} if origin else {})
+            self.assertEqual(result.status_code, 403)
+            self.assertNotIn("access-control-allow-origin", result.headers)
+        self.assertEqual(self.client.get("/v1/ready?prompt=private", headers=HEADERS).status_code, 400)
+        self.assertEqual(self.client.post("/v1/ready", headers=HEADERS).status_code, 405)
+        for cfg in (DemoSettings(), DemoSettings(enabled=True, diagnostic_only=True)):
+            self.assertEqual(TestClient(create_app(cfg, self.gate)).get("/v1/ready", headers=HEADERS).json(),
+                             {"error": "disabled"})
+        self.assertEqual(self.gate.calls, 0)
+        sender.assert_not_awaited()
+
+    def test_handled_provider_failures_log_only_fixed_category_and_status(self):
+        real_client = httpx2.AsyncClient
+        cases = [
+            (401, "provider_http_error", 401, "provider_unavailable"),
+            (503, "provider_http_error", 503, "provider_unavailable"),
+            (429, "provider_quota_exhausted", 429, "provider_quota_exhausted"),
+            ("malformed", "invalid_response", 200, "provider_unavailable"),
+            ("refused", "incomplete_or_refused", 200, "provider_unavailable"),
+            ("structured", "invalid_structured_output", 200, "invalid_structured_output"),
+            ("timeout", "provider_timeout", "none", "provider_timeout"),
+            ("transport", "provider_transport", "none", "provider_unavailable"),
+        ]
+        for mode, category, upstream_status, public_error in cases:
+            with self.subTest(mode=mode):
+                calls = []
+                def handler(request):
+                    calls.append(request)
+                    if mode == "timeout":
+                        raise httpx2.ReadTimeout(KEY)
+                    if mode == "transport":
+                        raise httpx2.ConnectError(KEY)
+                    if mode == "malformed":
+                        return httpx2.Response(200, text=KEY)
+                    if mode == "refused":
+                        return httpx2.Response(200, json={"promptFeedback": {"blockReason": KEY}})
+                    if mode == "structured":
+                        return httpx2.Response(200, json={"modelVersion": MODEL, "candidates": [
+                            {"finishReason": "STOP", "content": {"parts": [{"text": KEY}]}}]})
+                    return httpx2.Response(mode, json={"error": KEY})
+                def factory(**kwargs):
+                    return real_client(transport=httpx2.MockTransport(handler), **kwargs)
+                before = self.gate.calls
+                with patch("app.analysis.provider.httpx2.AsyncClient", side_effect=factory), \
+                        self.assertLogs("uvicorn.error", level="WARNING") as captured:
+                    result = self.post("memory_pressure")
+                self.assertEqual((result.status_code, result.json()), (503, {"error": public_error}))
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(self.gate.calls, before + 1)
+                self.assertEqual(len(captured.output), 1)
+                self.assertIn(f"stage=provider_result scenario=memory_pressure category={category} provider_http_status={upstream_status} attempts=1", captured.output[0])
+                self.assertNotIn(KEY, result.text + captured.output[0])
+
+    def test_provider_diagnostics_reject_arbitrary_values(self):
+        with self.assertLogs("uvicorn.error", level="WARNING") as captured:
+            provider_failed(KEY, KEY, KEY, KEY)
+        self.assertIn("scenario=unknown category=unknown_provider_failure provider_http_status=none attempts=unknown", captured.output[0])
+        self.assertNotIn(KEY, captured.output[0])
 
     @patch("app.analysis.provider.post_json", new_callable=AsyncMock)
     def test_predefined_evidence_and_validated_provider_contract(self, sender):
@@ -148,6 +217,9 @@ class PublicDemoTests(unittest.TestCase):
                         self.assertEqual(second.status_code,429)
                         self.assertEqual(second.json(),{"error":"busy"})
                         self.assertEqual(self.gate.calls,1)
+                        readiness = await client.get("/v1/ready", headers=HEADERS)
+                        self.assertEqual(readiness.status_code, 200)
+                        self.assertEqual(self.gate.calls, 1)
                     finally:
                         release.set()
                     self.assertEqual((await first).status_code,200)
@@ -191,6 +263,11 @@ class PersistentQuotaTests(unittest.TestCase):
                 conn.execute("DROP ROLE demo_quota_test")
         self.addCleanup(cleanup)
         runtime=make_conninfo(owner,user="demo_quota_test",password="disposable-only-role")
+
+        # Readiness must not connect to the ledger or reserve an admission.
+        ready_client = TestClient(create_app(DemoSettings(enabled=True), PostgresQuota(runtime, secure=False)))
+        for _ in range(6):
+            self.assertEqual(ready_client.get("/v1/ready", headers=HEADERS).status_code, 200)
 
         # The exact read-only probe uses the least-privileged role, not the
         # owner. It must leave the ledger empty and release the session lock.

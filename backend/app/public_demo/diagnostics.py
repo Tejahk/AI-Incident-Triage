@@ -69,3 +69,21 @@ class Progress:
         category, state = classify(exc, self.stage)
         self.report(category, state)
         return category
+
+
+_PROVIDER_FAILURES = frozenset({
+    "provider_disabled_or_origin_denied", "provider_disabled", "missing_api_key",
+    "invalid_model", "provider_quota_exhausted", "provider_http_error",
+    "response_too_large", "provider_timeout", "provider_transport",
+    "invalid_response", "incomplete_or_refused", "invalid_model_metadata",
+    "invalid_structured_output",
+})
+
+def provider_failed(scenario, category, http_status, attempts):
+    """Log only allowlisted labels and a bounded HTTP status from the adapter."""
+    scenario = scenario if isinstance(scenario, str) and scenario in {"db_timeout", "memory_pressure", "service_cascade"} else "unknown"
+    category = category if isinstance(category, str) and category in _PROVIDER_FAILURES else "unknown_provider_failure"
+    status = http_status if type(http_status) is int and 100 <= http_status <= 599 else "none"
+    attempt = attempts if type(attempts) is int and attempts in (0, 1) else "unknown"
+    LOG.warning("public_demo mode=request stage=provider_result scenario=%s category=%s provider_http_status=%s attempts=%s",
+                scenario, category, status, attempt)

@@ -10,11 +10,12 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
 ### Portfolio and quick navigation
 
 - **[Public portfolio demo](https://tejahk.github.io/AI-Incident-Triage/):**
-  accepted Phase 7 interactive, deterministic browser-only experience. No
-  credentials, backend or model calls are needed. The separate experimental
-  branch prepares optional scenario-only Gemini inference via an operator-
-  verified Render Free backend; **not yet published**. See the [live demo
-  verification, opt-in release and rollback guide](docs/LIVE_GEMINI_DEMO.md).
+  accepted interactive simulated experience, no credentials required. The
+  opt-in Pages release has operator-verified genuine Gemini inference for the
+  database-timeout scenario; local simulation and deterministic fallback remain
+  available. Cold-start readiness and failure diagnostics are prepared on the
+  feature branch, not yet deployed. See the [live demo verification, update and
+  rollback guide](docs/LIVE_GEMINI_DEMO.md).
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
 - **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
@@ -30,8 +31,10 @@ historical evaluation and benchmark comparisons, incident workflows, human
 review and audit history. The private simulator routes seven correlated
 synthetic records per scenario through the durable ingestion and detector
 pipeline. Start, replay and non-destructive reset are restricted to simulated
-operators. The public demo uses the same UI with local deterministic fixtures,
-not a live database or genuine model inference.
+operators. Public telemetry and incident workflows use local deterministic
+fixtures, not private records. Optional scenario-only Gemini inference uses
+sanitized server-generated evidence with a persistent shared quota; the stable
+release remains offline.
 
 The Phase 6 isolated HTTP smoke accepted and persisted 3/3 simulated
 observations, deduplicated all three replays, correlated one incident,

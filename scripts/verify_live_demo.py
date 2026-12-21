@@ -83,11 +83,29 @@ def verify(artifact, chromium, backend_python, screenshots=None):
                 ):
                     p = browser.new_page(viewport={"width":width,"height":height})
                     p.add_init_script("window.cspViolations=[]; document.addEventListener('securitypolicyviolation',e=>window.cspViolations.push(e.violatedDirective));")
-                    posts, unexpected, errors = [], [], []
+                    posts, readiness, unexpected, errors, readiness_preflights = [], [], [], [], []
+                    # Capture actual Chromium preflights, not just fetch init.
+                    cdp = p.context.new_cdp_session(p)
+                    cdp.send("Network.enable")
+                    def network(event):
+                        if event["request"]["url"] == API+"/v1/ready" and event["request"]["method"] == "OPTIONS":
+                            readiness_preflights.append(event)
+                    cdp.on("Network.requestWillBeSent", network)
                     def route(r):
                         req=r.request
                         if req.url.startswith(WEB+"/"):
                             r.continue_()
+                        elif req.url == API+"/v1/ready" and req.method=="GET":
+                            readiness.append(req.method)
+                            assert not req.post_data and "authorization" not in req.headers and "cookie" not in req.headers
+                            assert "referer" not in req.headers and "content-type" not in req.headers
+                            p.get_by_role("status").filter(has_text="Quota-free readiness checks").wait_for()
+                            # First desktop request reproduces a sleeping edge's
+                            # 502 without CORS. No database/provider call occurs.
+                            if width==1440 and len(readiness)==1:
+                                r.fulfill(status=502,headers={"x-render-routing":"no-deploy"},body="fixture cold start")
+                            else:
+                                r.continue_()
                         elif req.url == API+"/v1/analyze" and req.method in {"POST","OPTIONS"}:
                             if req.method=="POST":
                                 posts.append(json.loads(req.post_data))
@@ -102,13 +120,13 @@ def verify(artifact, chromium, backend_python, screenshots=None):
                     p.on("pageerror",lambda error:errors.append(str(error)))
                     p.goto(WEB)
                     p.get_by_text("EXPERIMENTAL DEMO",exact=True).wait_for()
-                    assert not posts
+                    assert not posts and not readiness
                     if scenario!="db_timeout":
                         p.get_by_label("Scenario",exact=True).select_option(scenario)
                         p.get_by_role("button",name="Start scenario").click()
                     p.get_by_role("button",name=re.compile(r"^#\d+ "+title+"$")).click()
                     p.get_by_role("button",name="Open analysis").click()
-                    assert not posts
+                    assert not posts and not readiness
                     p.get_by_role("button",name="Request Gemini analysis").click()
                     p.get_by_text("GENUINE GEMINI INFERENCE · UNVERIFIED HYPOTHESES",exact=True).wait_for()
                     assert p.get_by_text("gemini-test-fixture",exact=True).is_visible()
@@ -141,9 +159,11 @@ def verify(artifact, chromium, backend_python, screenshots=None):
                     p.get_by_text("Deterministic mock fallback:",exact=False).wait_for()
                     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
                     assert posts==[{"scenario":scenario},{"scenario":scenario}]
+                    assert len(readiness)==(3 if width==1440 else 2)
+                    assert not readiness_preflights
                     assert not unexpected and not errors
                     assert p.evaluate("window.cspViolations")==[]
-                    print(f"PASS {width}x{height}: stubbed model contract, citation, review and quota fallback",flush=True)
+                    print(f"PASS {width}x{height}: readiness, one POST per click, stubbed model contract, citation, review and quota fallback",flush=True)
                     p.close()
             finally:
                 browser.close()

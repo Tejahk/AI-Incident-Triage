@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 from app.analysis.diagnostics import diagnostic_options
 from app.analysis.evidence import snapshot
 from app.analysis.provider import SYSTEM, analyze, gemini_schema, model_input
-from app.public_demo.diagnostics import LOG, Progress
+from app.public_demo.diagnostics import LOG, Progress, provider_failed
 from app.public_demo.quota import PostgresQuota
 
 # Normalize newline encoding so Windows-built demo artifacts match Linux.
@@ -127,9 +127,20 @@ def create_app(config=None, quota=None):
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=[cfg.origin],
-                       allow_methods=["POST"], allow_headers=["Content-Type"],
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
                        allow_credentials=False, max_age=300)
     busy = asyncio.Lock()
+
+    @app.get("/v1/ready")
+    async def readiness(request: Request):
+        # Lightweight process readiness only: no database, quota or model I/O.
+        if request.headers.get("origin") != cfg.origin:
+            return reply(403, {"error": "origin_denied"})
+        if request.query_params:
+            return reply(400, {"error": "invalid_request"})
+        if not cfg.enabled or cfg.diagnostic_only:
+            return reply(503, {"error": "disabled"})
+        return reply(200, {"status": "ready"})
 
     @app.post("/v1/analyze")
     async def inference(request: Request):
@@ -156,20 +167,26 @@ def create_app(config=None, quota=None):
             except (ValueError, ValidationError, UnicodeError, TimeoutError, ClientDisconnect):
                 return reply(400, {"error": "invalid_request"})
             progress = Progress()
+
+            def log_provider_failure(category, status, attempts):
+                provider_failed(parsed.scenario, category, status, attempts)
+
             try:
                 evidence = scenario_evidence(parsed.scenario)
                 progress.stage = "evidence_sufficiency"
                 async with asyncio.timeout(23):
                     if not diagnostic_options(evidence):
                         progress.stage = "local_abstention"
-                        result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1)
+                        result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1,
+                                               on_failure=log_provider_failure)
                     else:
                         progress.stage = "quota_admission"
                         async with gate.admit(progress) as code:
                             if code != "allowed":
                                 return reply(429, {"error": code if code in {"busy", "quota_exhausted", "rate_limited"} else "busy"})
                             progress.stage = "provider_analysis"
-                            result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1)
+                            result = await analyze(cfg, "gemini", MODEL, evidence, "simulated", max_attempts=1,
+                                                   on_failure=log_provider_failure)
                 progress.stage = "response_validation"
                 if result.status == "failed" or result.result is None:
                     code = result.error if result.error in {"provider_quota_exhausted", "invalid_structured_output", "provider_timeout"} else "provider_unavailable"

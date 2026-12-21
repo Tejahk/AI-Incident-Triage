@@ -86,7 +86,7 @@ export function createDemoClient(inference?: InferenceConfig): OpsClient {
           const row:Analysis={id:++seq,provider:'mock',requested_model:'deterministic-demo-fixture',model:'deterministic-demo-fixture',status:'completed',inference_kind:'mock',error_code:null,result:{decision:'analyzed',uncertainty:'High uncertainty. Fixed demonstration response, not genuine inference or a confirmed causal chain.',hypotheses:[{cause,reasoning:'The synthetic indicators warrant inspection; no causal diagnosis is established.',uncertainty:'high',evidence_ids:ids}],recommendations:[{action:'Inspect the cited service observations and confirm independently.',rationale:'Human verification is required before recovery.',evidence_ids:ids}]},evidence,latency_ms:null,input_tokens:null,output_tokens:null,provider_attempts:0,created_at:now(),review_status:'pending',review_notes:null,reviewer:null,reviewed_at:null};
           if(inference){
             const ordered=events.filter(e=>e.trace_id===run.trace_id).slice().reverse();
-            if(inferenceBusy) row.fallback_reason=new LiveInferenceError('busy').message;
+            if(inferenceBusy) { row.fallback_reason=new LiveInferenceError('busy',false).message; row.fallback_post_sent=false; }
             else {
               inferenceBusy=true;
               try {
@@ -95,6 +95,7 @@ export function createDemoClient(inference?: InferenceConfig): OpsClient {
               } catch(error) {
                 // Never display raw network errors, URLs or provider response text.
                 row.fallback_reason=error instanceof LiveInferenceError?error.message:new LiveInferenceError('invalid_response').message;
+                row.fallback_post_sent=error instanceof LiveInferenceError?error.postSent:true;
               } finally {inferenceBusy=false;}
             }
           }

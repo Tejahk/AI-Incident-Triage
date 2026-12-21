@@ -1,9 +1,11 @@
 # Experimental public Gemini demo
 
-**Status:** the isolated Render Free backend has genuine Gemini inference
-operator verification. The opt-in Pages frontend is prepared on the feature
-branch, not published. Stable main and `phase7-stable` remain at
-`86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`; the public demo remains offline.
+**Status:** the opt-in GitHub Pages demo was successfully published from
+`547c0a8` and genuine browser-to-Gemini inference verified by the operator.
+This feature-only checkpoint prepares a cold-start readiness and provider
+observability update; it has not been deployed. Stable main and
+`phase7-stable` remain at `86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920` for
+immediate offline rollback.
 
 ## Verified hosted backend (operator report, 2026-12-21)
 
@@ -31,6 +33,25 @@ branch, not published. Stable main and `phase7-stable` remain at
   request, deployment or account change was made by the coding agent.
 
 
+## Public browser acceptance and observed issues (operator report, 2026-12-21)
+
+- Pages publication succeeded. Genuine `db_timeout` browser analysis used
+  `gemini-3.5-flash-lite`: **1,871 ms**, 493 input / 198 output tokens,
+  one provider attempt and seven evidence records. This is one reported
+  browser sample, not a latency SLA or independent semantic evaluation.
+- On a cold Render Free instance, the inference preflight returned HTTP 502
+  with `x-render-routing: no-deploy` and failed CORS. An operator manual GET
+  woke the service; OPTIONS then returned HTTP 200 with correct CORS and
+  the genuine browser response succeeded. This preceded the new readiness
+  implementation; actual hosted cold-start behavior of the update is pending.
+- `memory_pressure` returned `provider_unavailable` and the browser displayed
+  deterministic fallback. The operator observed four total reservations in
+  Neon, including the failed attempt; no corresponding provider diagnostic
+  was visible. The exact provider failure is **unconfirmed**, not fixed or
+  attributed to a specific provider status. Never refund that reservation.
+  This checkpoint does not consume any additional genuine quota.
+
+
 ## Hosting feasibility (official documentation checked 2026-12-21)
 
 | Service | Documented free scope | Decision |
@@ -51,7 +72,7 @@ verification the operator cannot complete, stop and retain the stable demo.
 
 ```mermaid
 flowchart LR
-    A[Static demo / GitHub Pages] -->|Explicit POST scenario only| B[Isolated demo FastAPI]
+    A[Static demo / GitHub Pages] -->|Click: readiness GET then one scenario POST| B[Isolated demo FastAPI]
     B -->|Reserve before provider| C[(Dedicated Neon quota DB)]
     B -->|Sanitized fixed snapshot| D[Gemini generateContent]
     D -->|Strict validation| B
@@ -61,6 +82,13 @@ flowchart LR
     F --> A
 ```
 
+- `GET /v1/ready` is a lightweight process/configuration readiness check,
+  restricted to the identical allowed Origin, no query parameters or secrets.
+  Returns HTTP 200 `{"status":"ready"}` only when inference is enabled,
+  503 `{"error":"disabled"}` when disabled/diagnostic-only, 403 for a denied
+  origin. Responses are no-store. No database call, advisory lock, ledger
+  read/write, provider call, or readiness guarantee for DB/provider health.
+  Ordinary Pages navigation, mounting and refresh never invoke this route.
 - Only `POST /v1/analyze` accepts `{"scenario":"db_timeout"}`,
   `memory_pressure` or `service_cascade`. JSON is strict, duplicates,
   extra fields, query parameters, compressed bodies and bodies over 256 bytes
@@ -109,7 +137,9 @@ flowchart LR
   and cooldown still apply, and the session lock bounds active local calls.
   A malicious visitor may deny inference to others by exhausting the quota.
   Cold starts, quotas, free hosting suspension, invalid results and network
-  failures fall back to the existing deterministic mock; no automatic retry.
+  failures fall back to the existing deterministic mock; no automatic retry
+  of inference. A bounded user-initiated readiness sequence can retry only
+  the quota-free GET, never to maintain uptime.
 - Free-tier status cannot be inferred from an API key or enforced by app
   code. The operator must retain an **unbilled dedicated project** and
   immediately disable the service if billing/tier changes. The confirmation
@@ -192,12 +222,22 @@ experimental commit; main and the stable tag stay on their verified baseline.
 
 ## Publish the opt-in Pages artifact (manual approval only)
 
-The public visitor needs no login. The only network request is an explicit
-**Request Gemini analysis** click; JSON contains the predefined scenario ID,
-not incident records, review notes or credentials. Stable private operator
-modes remain authenticated. The browser waits at most 110 seconds including
-Render Free wake-up time; the backend still limits the provider to 15 seconds
-and the operation to 23 seconds. No automatic retry or page-load inference.
+The public visitor needs no login. Only an explicit **Request Gemini analysis**
+click starts network activity: simple cross-origin `GET /v1/ready`, then at
+most one `POST /v1/analyze` with the predefined scenario ID. No incident
+records, review notes or credentials are sent. Stable private operator modes
+remain authenticated. The browser uses at most six readiness GETs, with
+5/10/15/20/20-second backoff on transient failure, a 20-second per-GET and
+80-second readiness deadline, all within the existing 110-second total
+budget. No custom headers or body on GET; no CORS preflight required. A cold
+edge's missing CORS header/network failure or 502 can be retried only during
+this explicit click. Invalid readiness, disabled or permanent rejection fails
+closed without a POST. Cancellation or closing the investigation stops the
+readiness attempt and any pending delay. The backend retains 15-second
+provider and 23-second operation limits. No page-load/periodic keep-alive or
+inference POST retry. If the edge fails again after readiness succeeds, fall
+back rather than resubmitting. Cancel after a POST cannot refund quota or
+promise provider execution stopped.
 Live validated responses, local abstentions and deterministic fallback are
 separately labeled; actual model metadata is displayed only when returned.
 Citations map to exact session evidence and local review executes no actions.
@@ -210,8 +250,8 @@ Import the new checkpoint from a clean feature branch, retaining main/tag:
 ```powershell
 git status --short
 git switch feature/live-gemini-demo
-git bundle verify "$HOME\Downloads\AI-Incident-Triage-live-gemini-release.bundle"
-git fetch "$HOME\Downloads\AI-Incident-Triage-live-gemini-release.bundle" refs/heads/feature/live-gemini-demo
+git bundle verify "$HOME\Downloads\AI-Incident-Triage-live-gemini-readiness.bundle"
+git fetch "$HOME\Downloads\AI-Incident-Triage-live-gemini-readiness.bundle" refs/heads/feature/live-gemini-demo
 git merge --ff-only FETCH_HEAD
 git log -1 --oneline
 npm --prefix frontend ci
@@ -241,45 +281,85 @@ interactive testing use the loopback fixture procedure below. The verifier
 checks strict CSP (offline `connect-src 'none'`, live only the verified HTTPS
 origin) and absence/presence of the compiled endpoint as appropriate.
 
-### Explicit hosted release
+### Explicit hosted update (backend first, then Pages)
 
-1. Only after approval, push the feature branch, not main:
+1. Turn off Render Auto-Deploy. Only after approval, push the feature branch,
+   not main:
    ```powershell
    git push origin feature/live-gemini-demo
    ```
-   Wait for Foundation checks to pass on the exact new checkpoint. Confirm
-   GitHub Pages continues serving the stable artifact before dispatch and the
-   existing Render deployment retains the verified CA configuration,
-   `DEMO_FREE_TIER_CONFIRMED=1` and diagnostic-only mode off. Recheck the
-   dedicated project is unbilled; do not redeploy the already verified backend.
-2. Check GitHub Settings > Pages uses **GitHub Actions** as its source and
-   the `github-pages` deployment environment permits the exact feature branch
-   as well as main. If it is protected for main only, stop and obtain separate
-   explicit approval for that narrow allowlist change; retain existing
-   protection/review controls. Do not bypass or weaken branch restrictions.
-3. Manually dispatch the existing **Publish static portfolio demo** workflow
-   on `feature/live-gemini-demo`, selecting `release_mode=live-gemini` and
-   `confirm_live_publication=true`. Equivalent authenticated GitHub CLI:
+   Verify Foundation checks for the exact bundle tip. Keep the existing Pages
+   deployment and `phase7-stable` intact.
+2. Manually deploy that exact feature commit to the existing Singapore Render
+   Free service. Retain root directory `backend`, existing Python build/start
+   commands, `DEMO_ALLOWED_ORIGIN=https://tejahk.github.io`,
+   `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`, existing secret values
+   and direct Neon role. Verify the dedicated project is still unbilled;
+   `DEMO_FREE_TIER_CONFIRMED=1` only while confirmed and
+   `DEMO_DIAGNOSTIC_ONLY=0` or unset. No migration or quota initialization;
+   do not change the ledger, TLS, database grants or rate limits. The old
+   Pages frontend is compatible with the added route. Deploying new Pages
+   before the backend would cause safe mock fallback on readiness 404.
+3. After Render reports the exact deployment successful, verify the new route
+   without calling inference. One explicit readiness GET and one preflight:
+   ```powershell
+   $api = "https://ai-incident-triage-gemini.onrender.com"
+   curl.exe -i --max-time 110 "$api/v1/ready" -H "Origin: https://tejahk.github.io"
+   curl.exe -i --max-time 30 -X OPTIONS "$api/v1/analyze" -H "Origin: https://tejahk.github.io" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type"
+   ```
+   Expect 200 `{"status":"ready"}`, no-store and exact allow-origin for
+   readiness; preflight 200 with POST allowed and no allow-credentials.
+   If still sleeping, wait for the deployment to become ready and repeat
+   the readiness check only when needed. Do not schedule pings or health
+   checks intended to keep the service awake. From Neon owner console,
+   reconcile `SELECT count(*) FROM demo_quota.admissions;` before and after
+   the checks. Last operator observation was four; other public visitor
+   requests can legitimately change the count. These checks themselves do
+   not access the ledger. Never reset or edit admissions to test.
+4. Check the existing GitHub Pages Actions source and `github-pages`
+   environment still permit the exact feature branch and main. Previous
+   publication succeeded (operator report); retain approval/branch gates.
+   Manually dispatch the same **Publish static portfolio demo** workflow:
    ```powershell
    gh workflow run portfolio-pages.yml --repo Tejahk/AI-Incident-Triage --ref feature/live-gemini-demo -f release_mode=live-gemini -f confirm_live_publication=true
    ```
-   The workflow has no automatic trigger; both feature-branch and explicit
-   input checks must pass for live build/deploy. The build pins the verified
-   HTTPS endpoint, runs frontend tests and verifies the artifact policy.
-   If GitHub does not expose the new branch-specific dispatch inputs (the
-   existing workflow is registered on stable main), or deployment protection
-   blocks the job, stop. Do not merge, alter stable main or move its tag to
-   work around the restriction. The hosted dispatch is not yet verified.
-4. Review the run, exact commit, test and policy results, Pages deployment
-   URL and absence of secrets in the artifact. On the public portfolio URL,
-   check the simulated banner, navigation, scenario replay/reset, input
-   labels, keyboard citation focus and human review at 1440x900 and mobile.
-   Do not click Request Gemini analysis until a consuming request is separately
-   authorized; existing verified live HTTP results remain the evidence for
-   genuine inference. For a live smoke, use only one predefined scenario and
-   reconcile one additional reservation with the owner without resetting quota.
-5. Keep Render and Neon on Free, no payment or paid infrastructure. Leave
-   the experimental branch separate. GitHub Pages currently remains unchanged.
+   Confirm the run uses the exact checkpoint, passes tests and artifact
+   verification, and publishes the expected URL. Stop if access restrictions
+   block publication; do not bypass them or alter main/tag.
+5. Hard reload the public page. In browser DevTools Network, verify no GET
+   readiness or inference POST on load, navigation or opening analysis.
+   Verify desktop/mobile layout and deterministic controls without invoking
+   live inference. A cold-start click can consume quota once ready; do not
+   click **Request Gemini analysis** unless a consuming request is separately
+   authorized. If authorized and quota remains, wait for a normal idle
+   spin-down (no keep-alives), make only one explicit request, observe
+   simple readiness GET(s) then at most one inference POST, and reconcile
+   the single reservation or rejection. If `memory_pressure` fails again,
+   record only the sanitized server diagnostic below. Do not retry to
+   diagnose the failure or assume remaining capacity from old counts.
+
+### Sanitized provider outcome diagnostics
+
+Render INFO-level logs now emit a warning for handled provider failures
+with fixed category, predefined scenario, safe numeric upstream HTTP status
+(or `none` if no HTTP response) and provider attempts. For example, this
+illustrative line is **not** a measurement of the earlier failure:
+
+```text
+public_demo mode=request stage=provider_result scenario=memory_pressure category=provider_http_error provider_http_status=503 attempts=1
+```
+
+`provider_http_error` retains only the status (e.g., 401, 403, 503);
+`provider_quota_exhausted` records 429. `provider_timeout` and
+`provider_transport` may have no HTTP status; `incomplete_or_refused`,
+`invalid_response`, `invalid_model_metadata` and `invalid_structured_output`
+can describe an HTTP 200 rejected response. Unknown category/status values
+are replaced by fixed labels. No raw exception, model body, prompt, DSN,
+API key, IP or headers are logged. The public failure contract remains
+unchanged, and the provider is never retried in this public path. If a
+failure is captured, share only the sanitized line; it does not establish
+why the previous memory-pressure request failed. Provider and free-host
+availability are not guaranteed.
 
 ## Diagnose the deployed 503 without consuming quota
 
@@ -431,7 +511,10 @@ python scripts/verify_live_demo.py --confirm-disposable --artifact frontend/dist
 
 On Linux use `backend/.venv/bin/python` (default). Pass `--chromium` if using
 a separately installed browser. The browser harness returns deliberately
-stubbed provider transport metadata and uses a fixture quota; actual quota
+stubbed provider transport metadata and uses a fixture quota. It simulates
+an initial 502 without CORS on readiness, checks no readiness preflight,
+no request before the click, one POST per click, citations and fallback;
+actual quota
 atomicity, restart retention and role privileges are separately tested with
 disposable PostgreSQL (`RUN_DB_INTEGRATION=1`). Neither is genuine inference.
 For genuine free-tier testing the operator must provision and authorize the

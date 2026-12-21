@@ -1133,3 +1133,56 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   separately authorized live smoke. If GitHub restricts dispatch inputs or
   environment to main, stop for approval; do not bypass or merge. Stable
   demo and verified backend remain unchanged.
+
+### Public Gemini cold-start readiness and provider diagnostics (2026-12-21)
+
+- Resumed feature branch at `547c0a8`; main still `86f77ca` (accepted stable
+  tag per operator). Operator verified Pages publication and genuine browser
+  database-timeout analysis: `gemini-3.5-flash-lite`, 1,871 ms latency, 493
+  input / 198 output tokens, one provider attempt, seven evidence records.
+  Initial Render Free preflight returned 502 with `x-render-routing: no-deploy`;
+  after manual GET wake-up, OPTIONS returned 200 with correct CORS and the
+  browser inference succeeded. Memory-pressure inference later returned
+  `provider_unavailable` with deterministic fallback; operator observed
+  four total durable reservations and no matching request diagnostics.
+  Exact failure cause remains unconfirmed. No additional live requests,
+  hosted deployment or ledger changes made by this agent.
+- Added exact-origin, no-store `GET /v1/ready` with no quota, database or model
+  I/O; disabled/diagnostic-only configurations fail closed. Only after an
+  explicit Gemini click, simple cross-origin GET checks wake the service:
+  at most six attempts (20-second per-attempt cap, bounded backoff,
+  80-second readiness deadline), then exactly one inference POST if ready
+  within the existing 110-second overall deadline. No background pings or
+  automatic POST retries. Duplicate guard, user cancellation, unmount abort
+  and deterministic fallback distinguish no POST sent from uncertain quota
+  consumption. Existing evidence mapping, citation focus and review preserved.
+- Closed confirmed diagnostic gap: handled provider failures now generate a
+  fixed category, predefined scenario, safe upstream HTTP status (or none)
+  and attempt count, without raw exception, provider body, prompt or secret.
+  Public error contract, one provider attempt, persistent 5/rolling 24h
+  and 1/min quotas, authentication, TLS and least-privilege database access
+  unchanged. This does not establish or fix the historical provider failure.
+- Regression: 151/151, zero skips (backend 84 including disposable PostgreSQL
+  17.12 tests, frontend 43, collector 2, deployment/artifact helpers 3,
+  Python benchmark harness 14, Node scheduler 5). Frontend passed twice in
+  CI mode. Private UI, default offline, pinned live and loopback production
+  builds passed; strict offline/live CSP and secret-isolation canary checks
+  passed; portfolio assets match source. No heavy load tests.
+- Chromium 158 loopback fixture verification and visual inspection passed
+  1440x900, 400x689 and 440x956. Simulated edge 502 without CORS followed by
+  readiness success; no readiness preflight, no network on page load,
+  one scenario-only POST per click, all three scenarios, exact keyboard
+  citation focus, repeated citations, review, quota fallback, no credential
+  headers or CSP violations, no horizontal overflow or script error.
+  Offline rollback artifact passed 1440x900 and 400x689 mock analysis,
+  citation focus, review and zero external requests. Provider and edge
+  behavior were controlled fixtures, not a new hosted inference.
+- Next: import checkpoint, obtain explicit feature push/deploy approval,
+  verify hosted Foundation checks, manually deploy the existing Render Free
+  backend first, perform quota-free readiness GET and OPTIONS checks and
+  reconcile owner ledger without editing it, then manually dispatch Pages.
+  See [exact update and rollback steps](docs/LIVE_GEMINI_DEMO.md#explicit-hosted-update-backend-first-then-pages).
+  Hosted cold-start behavior, provider diagnostics and new live browser
+  inference remain unverified. Only separately authorized consuming smoke
+  may verify them; no automatic deployment, main merge, tag change, billing
+  or additional live inference.
