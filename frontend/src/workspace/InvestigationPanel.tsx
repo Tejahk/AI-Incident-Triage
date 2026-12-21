@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BrainCircuit, RefreshCw } from 'lucide-react';
+import { ArrowDownRight, BrainCircuit, RefreshCw } from 'lucide-react';
 import type { OpsClient } from './types';
 
+type CitationHandler = (id: number, trigger: HTMLButtonElement) => void;
 type Hypothesis = { cause: string; reasoning: string; uncertainty: string; evidence_ids: number[] };
 type Recommendation = { action: string; rationale: string; evidence_ids: number[] };
 export type Analysis = {
@@ -15,14 +16,14 @@ export type Analysis = {
 export type History = { items: Analysis[]; enabled: boolean; configured_provider: string; next_cursor: number | null };
 const active = (row: Analysis) => row.status === 'pending' || row.status === 'running';
 
-function Citations({ ids, evidence }: { ids: number[]; evidence: Analysis['evidence'] }) {
+function Citations({ ids, evidence, onCitation }: { ids: number[]; evidence: Analysis['evidence']; onCitation?: CitationHandler }) {
   return <ul className="citation-list" aria-label="Supporting evidence">{ids.map(id => {
     const record = evidence.find(item => item.event_id === id);
-    return <li key={id}><strong>Event #{id}</strong>{record && <> · {record.service} · {record.kind}</>}</li>;
+    return <li key={id}>{record && onCitation ? <button type="button" className="citation-link" onClick={event => onCitation(id, event.currentTarget)}><ArrowDownRight size={14} aria-hidden="true" /><span><strong>Event #{id}</strong> · {record.service} · {record.kind}</span></button> : <span><strong>Event #{id}</strong>{record ? <> · {record.service} · {record.kind}</> : ' · Not in analysis snapshot'}</span>}</li>;
   })}</ul>;
 }
 
-function AnalysisContent({ client, incidentId }: { client: OpsClient; incidentId: number }) {
+function AnalysisContent({ client, incidentId, onCitation }: { client: OpsClient; incidentId: number; onCitation?: CitationHandler }) {
   const path = '/incidents/' + incidentId + '/analyses';
   const [history, setHistory] = useState<History | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -92,8 +93,8 @@ function AnalysisContent({ client, incidentId }: { client: OpsClient; incidentId
         {row.error_code && <p role="alert">Analysis failed: {row.error_code.replaceAll('_', ' ')}. No findings are available.</p>}
         {result && <>
           <h4>{result.decision === 'abstained' ? 'Abstained' : 'Uncertainty and limitations'}</h4><p>{result.uncertainty}</p>
-          {!!result.hypotheses.length && <><h4>Ranked root-cause hypotheses</h4><ol className="hypotheses">{result.hypotheses.map((h, i) => <li key={i}><div className="detail-meta"><strong>{h.cause}</strong><span>Uncertainty: {h.uncertainty}</span></div><p>{h.reasoning}</p><Citations ids={h.evidence_ids} evidence={row.evidence} /></li>)}</ol></>}
-          {!!result.recommendations.length && <><h4>Recovery recommendations (human review required)</h4><ul className="hypotheses">{result.recommendations.map((r,i) => <li key={i}><strong>{r.action}</strong><p>{r.rationale}</p><Citations ids={r.evidence_ids} evidence={row.evidence} /></li>)}</ul></>}
+          {!!result.hypotheses.length && <><h4>Ranked root-cause hypotheses</h4><ol className="hypotheses">{result.hypotheses.map((h, i) => <li key={i}><div className="detail-meta"><strong>{h.cause}</strong><span>Uncertainty: {h.uncertainty}</span></div><p>{h.reasoning}</p><Citations ids={h.evidence_ids} evidence={row.evidence} onCitation={onCitation} /></li>)}</ol></>}
+          {!!result.recommendations.length && <><h4>Recovery recommendations (human review required)</h4><ul className="hypotheses">{result.recommendations.map((r,i) => <li key={i}><strong>{r.action}</strong><p>{r.rationale}</p><Citations ids={r.evidence_ids} evidence={row.evidence} onCitation={onCitation} /></li>)}</ul></>}
           <details className="evidence-snapshot"><summary>Redacted evidence snapshot</summary><pre>{JSON.stringify(row.evidence,null,2)}</pre></details>
           <div className="review-panel"><h4>Human review</h4><p>Status: <strong>{row.review_status}</strong>. Review does not change incident status or execute recommendations.</p>
             {row.review_status === 'pending' ? <form onSubmit={e => { e.preventDefault(); void review(row.id,'accepted'); }}><label>Review notes<textarea value={notes} required maxLength={1000} onChange={e => setNotes(e.target.value)} /></label><div className="actions"><button disabled={busy || !notes.trim()}>Accept analysis review</button><button type="button" className="secondary" disabled={busy || !notes.trim()} onClick={() => void review(row.id,'rejected')}>Reject analysis</button></div></form> : <p>{row.review_notes} · {row.reviewer} {row.reviewed_at && new Date(row.reviewed_at).toLocaleString()}</p>}
@@ -104,7 +105,7 @@ function AnalysisContent({ client, incidentId }: { client: OpsClient; incidentId
   </div>;
 }
 
-export default function AnalysisPanel({ client, incidentId }: { client: OpsClient; incidentId: number }) {
+export default function AnalysisPanel({ client, incidentId, onCitation }: { client: OpsClient; incidentId: number; onCitation?: CitationHandler }) {
   const [open, setOpen] = useState(false);
-  return <section className="analysis-panel" aria-label="Incident analysis"><div className="analysis-heading"><h3><BrainCircuit size={18} aria-hidden="true" /> Incident analysis</h3><button className="secondary" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Hide analysis' : 'Open analysis'}</button></div>{open && <AnalysisContent client={client} incidentId={incidentId} />}</section>;
+  return <section className="analysis-panel" aria-label="Incident analysis"><div className="analysis-heading"><h3><BrainCircuit size={18} aria-hidden="true" /> Incident analysis</h3><button className="secondary" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Hide analysis' : 'Open analysis'}</button></div>{open && <AnalysisContent client={client} incidentId={incidentId} onCitation={onCitation} />}</section>;
 }

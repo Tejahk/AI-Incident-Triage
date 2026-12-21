@@ -288,3 +288,17 @@ pre {background:#0b1220;color:#c8d6e8;font:11px/1.6 'JetBrains Mono',monospace;m
  .dashboard-layout>.scope-note {font-size:11px;}
  .compact .graph {height:215px;}
 }
+
+/* Citation destinations use the same scoped timeline payload, not model text. */
+.citation-list li {padding:0;min-width:0;max-width:100%;}
+.citation-list li > span {display:block;padding:8px;}
+button.citation-link {display:flex;align-items:center;gap:6px;min-height:44px;max-width:100%;padding:7px 9px;border:0;border-radius:3px;background:transparent;color:#8be4e7;text-align:left;font-size:12px;white-space:normal;overflow-wrap:anywhere;}
+button.citation-link svg {flex-shrink:0;}
+button.citation-link strong {text-decoration:underline;text-underline-offset:2px;}
+button.citation-link:hover {background:#203c48;color:#d5fbfc;}
+.cited-evidence {background:#132735;border:2px solid var(--accent);border-radius:4px;padding:14px;margin:0 0 16px;scroll-margin-top:16px;min-width:0;}
+.cited-evidence:focus {outline:2px solid #80e4f4;outline-offset:3px;}
+.cited-evidence-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.cited-evidence-heading h4 {margin:0;color:#a7f0f2;font-size:14px;}
+.cited-evidence-record {margin-top:14px;min-width:0;}
+.cited-evidence-record small {display:block;color:var(--muted);font-size:12px;}

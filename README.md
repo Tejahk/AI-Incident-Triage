@@ -276,11 +276,15 @@ All operational APIs require the separate scoped bearer token:
 | GET /api/ops/telemetry | Filters: kind, source, q (literal payload substring), trace_id |
 | GET /api/ops/incidents | Filters: status, severity |
 | GET /api/ops/incidents/{id} | Incident and evidence counts |
-| GET /api/ops/incidents/{id}/timeline | Evidence payloads and workflow audit |
+| GET /api/ops/incidents/{id}/timeline | Evidence payloads and workflow audit; optional event_id selects an exact linked telemetry record |
 | POST /api/ops/incidents/{id}/workflow | assign + assignee; start; resolve + resolution; reopen; set_severity + severity |
 
 List endpoints take `limit` (1-100, default 25) and optional `before` cursor;
-use the returned `next_cursor` for the next page. Workflow starts only after
+use the returned `next_cursor` for the next page. Analysis citations open the
+exact incident-linked event in an expanded, highlighted evidence view without
+changing timeline pagination. An unavailable record is reported explicitly.
+The public demo uses the same interaction on its deterministic synthetic
+records without network access. Workflow starts only after
 assignment, resolves in-progress incidents with mandatory notes, and allows
 explicit reopening. Changes are transactionally audited. Actor identifies the
 operator credential scope, not an individual user; individual authentication/RBAC,

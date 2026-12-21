@@ -87,18 +87,25 @@ def incident_detail(cfg,origin,incident_id):
         return {**label(row),**counts}
 
 
-def timeline_page(cfg,origin,incident_id,limit,before):
+def timeline_page(cfg,origin,incident_id,limit,before,event_id=None):
     with pooled(cfg, namespace="operations") as conn, conn.cursor(row_factory=dict_row) as cur:
         if not cur.execute("SELECT id FROM incidents WHERE origin=%s AND id=%s",(origin,incident_id)).fetchone():
             raise NotFound
+        # Use the existing incident/event index for exact citation lookup.
+        filters = ["l.origin=%s", "l.incident_id=%s"]
+        params = [origin, incident_id]
+        for clause,value in (("l.id<%s",before),("l.event_pk=%s",event_id)):
+            if value is not None:
+                filters.append(clause)
+                params.append(value)
         cur.execute("""
             SELECT l.id,l.action,l.actor,l.recorded_at,l.details,l.event_pk,
                 t.source,t.kind,t.observed_at,t.payload
             FROM incident_timeline l LEFT JOIN telemetry_events t
               ON t.origin=l.origin AND t.id=l.event_pk
-            WHERE l.origin=%s AND l.incident_id=%s AND (%s::bigint IS NULL OR l.id<%s)
+            WHERE """+" AND ".join(filters)+"""
             ORDER BY l.id DESC LIMIT %s
-        """,(origin,incident_id,before,before,limit+1))
+        """,(*params,limit+1))
         return page(cur.fetchall(),limit)
 
 

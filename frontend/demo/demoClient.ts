@@ -62,7 +62,7 @@ export function createDemoClient(): OpsClient {
       const match=route.match(/^\/incidents\/(\d+)(?:\/(.*))?$/)??fail('Unsupported demo route');
       const id=Number(match[1]),part=match[2],incident=incidents.find(i=>i.id===id)??fail('Incident not found');
       if(!part&&!post)result=incident;
-      else if(part==='timeline'&&!post)result=page(timelines.get(id)!,params);
+      else if(part==='timeline'&&!post)result=page(timelines.get(id)!.filter(entry=>!params.has('event_id')||entry.event_pk===Number(params.get('event_id'))),params);
       else if(part==='workflow'&&post){
         const action=body.action;
         if(action==='assign'&&incident.status!=='resolved'&&body.assignee?.trim())incident.assignee=body.assignee.slice(0,100);

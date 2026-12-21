@@ -141,3 +141,69 @@ Screenshots: [command center](screenshots/phase7/demo-command-desktop.png),
 See [deployment instructions](DEPLOYMENT.md) for the reproducible browser
 test and simulator SQL gate. Hosted Phase 7 Docker, CI and static deployment
 remain pending; optional private TLS and production scale remain unverified.
+
+## Phase 7 stabilization and rollback
+
+The last manually verified public baseline is
+`55a8b009dd92cd58645f314199e8525809e36ab0` (Foundation run 50671764783, Pages
+run 50672616484). Manual verification is operator-reported; hosted run
+conclusions were independently confirmed. The citation stabilization candidate
+is the main tip of `AI-Incident-Triage-phase7-stable.bundle`. Use
+`git bundle list-heads AI-Incident-Triage-phase7-stable.bundle` to identify its
+exact immutable commit before publishing. Local verification is recorded in
+[PROJECT_STATUS.md](../PROJECT_STATUS.md).
+
+### Publish and accept
+
+From a clean checkout of main, using the downloaded bundle's actual path:
+
+```powershell
+git status --short
+git switch main
+git pull --ff-only origin main
+git bundle verify "$HOME\Downloads\AI-Incident-Triage-phase7-stable.bundle"
+git fetch "$HOME\Downloads\AI-Incident-Triage-phase7-stable.bundle" main
+git merge --ff-only FETCH_HEAD
+git log -1 --oneline
+git push origin main
+```
+
+Stop on a dirty tree, divergent branch or verification failure. Confirm
+Foundation checks succeed for the exact candidate SHA, then dispatch
+**Publish static portfolio demo** on main and verify its success for the same SHA.
+Open the published demo in a fresh browser session, start an outage, open
+its incident and request mock analysis. Click hypothesis and recommendation
+citations, compare event IDs/payloads to the original timeline, collapse and
+repeat, use Enter/Space and dismiss (focus returns to the citation). Repeat at
+desktop and 440x956. Confirm the human review and incident workflows still work.
+Backend-connected users must rebuild both API and frontend together for the
+additive timeline filter.
+
+Only after successful hosted CI, redeployment and manual verification,
+record final acceptance with the run IDs and verified SHA; tag that exact
+commit, not a later unverified change:
+
+```powershell
+git tag -a phase7-stable VERIFIED_CANDIDATE_SHA -m "Phase 7 verified stable"
+git push origin refs/tags/phase7-stable
+```
+
+### Rollback
+
+Keep the last verified bundle and baseline. If citation stabilization
+regresses after publishing, revert the stabilization commit with a new Git
+commit rather than rewriting main. Stop if unrelated later work conflicts.
+On a clean, synchronized main:
+
+```powershell
+git switch main
+git pull --ff-only origin main
+git revert VERIFIED_CANDIDATE_SHA
+git push origin main
+```
+
+Verify Foundation checks and rerun Pages publication on the resulting main;
+retest the baseline UI. For backend deployments rebuild API and frontend
+from the same rollback checkpoint. No migration was added, so no database
+downgrade, volume deletion, or private telemetry reset is needed. Never
+force-push main or move an existing release tag.

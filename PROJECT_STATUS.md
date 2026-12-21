@@ -922,3 +922,56 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   checkpoint does not establish acceptance of this correction. Docker Engine
   remains unavailable locally; no new hosted runtime or genuine inference
   results claimed.
+
+### Phase 7 public verification and citation stabilization (2026-12-21)
+
+- Resumed clean main at `55a8b009dd92cd58645f314199e8525809e36ab0`.
+  Independently confirmed its hosted
+  [Foundation checks](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50671764783)
+  and [Pages publication](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50672616484)
+  succeeded. Operator-reported public manual checks passed: all three outage
+  scenarios, replay/scoped reset, incident navigation/assignment/investigation/
+  resolution, mock analysis/human review, telemetry filtering/payload
+  inspection, topology/linked incident navigation, AI Evaluation & Benchmarks,
+  Audit History, desktop and iPhone 16 Pro Max emulated at 440x956.
+  This supersedes the baseline's pending hosted/public verification.
+- Ranked hypotheses and recovery recommendations now use keyboard-accessible
+  citation buttons. Each opens the exact incident timeline record in an
+  expanded highlighted view, scrolls/focuses it, and supports repetition and
+  dismissal with focus restoration. The exact `event_id` filter works
+  independently of timeline pagination, using the existing incident/evidence
+  index and authenticated origin scope. A missing snapshot member is not
+  actionable; unavailable records and transient read failures are explicit.
+  Stale requests cannot replace a newer selection. The static demo performs the
+  same lookup against local synthetic records; no API or provider calls.
+  Existing validation, provider redaction, authentication, origin isolation
+  and human review remain unchanged. No deployment/schema change.
+- Regression: 66/66 backend (actual disposable PostgreSQL 17.12), 22/22
+  frontend, 2/2 collector, 2/2 deployment helper, 14/14 Python benchmark
+  harness (including SQL fixture), 5/5 Node scheduler tests (111/111, no skips).
+  Clean lockfile install; twelve consecutive `CI=true` frontend runs passed
+  using Node 24.24.0/npm 11.21.3; both production builds and archive consistency
+  check passed. Exact event lookup tests include old-page retrieval,
+  cross-origin/cross-incident denial, invalid IDs, and collector/unauthenticated
+  denial. Frontend tests cover exact payload, repeats, pagination preservation,
+  late responses, retry, unavailable records and focus restoration.
+- Extended the existing bounded Phase 7 Playwright checks: exact citation
+  payload matched original telemetry, visible highlighted destination and
+  expanded disclosure received focus after Enter/Space/click, repeat and
+  dismiss worked. Passed in static demo and actual PostgreSQL/FastAPI mock-only
+  runtime at 1440x900, 400x689 and 440x956. Combined Phase 6 and Phase 7 flows
+  and both SQL gates passed (3/3 Phase 6 persisted; five simulator runs,
+  35/35/35 accepted/reserved/materialized, zero unfinished/dead jobs or real
+  events). No unexpected demo network requests or document overflow.
+  This was local browser verification, not hosted or physical-device
+  verification. No genuine inference requests, new load test or paid service.
+- Final stabilization candidate: the main tip in the verified
+  `AI-Incident-Triage-phase7-stable.bundle` (commit message
+  `Stabilize Phase 7 evidence citation navigation`). The last verified public
+  rollback baseline is `55a8b009dd92cd58645f314199e8525809e36ab0`.
+  The bundle is a checkpoint, not a stable release tag. See the release and
+  rollback procedure in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+  Pending publication, hosted CI/Pages redeployment and operator manual
+  citation verification of the candidate; only after those pass record final
+  acceptance and tag the exact verified commit. Docker Engine unavailable
+  locally; no new Docker verification claimed.

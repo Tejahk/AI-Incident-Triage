@@ -43,6 +43,30 @@ function Pager({ cursor, next, onChange }: { cursor: number | null; next?: numbe
   return <div className="pager"><button className="secondary" disabled={cursor === null} onClick={() => onChange(null)}>First page</button><button disabled={next == null} onClick={() => onChange(next ?? null)}>Next page <ChevronRight size={15} aria-hidden="true" /></button></div>;
 }
 
+function TimelineRecord({ entry, expanded = false }: { entry: Timeline; expanded?: boolean }) {
+  return <><strong>{status(entry.action)}</strong><small>{time(entry.recorded_at)} · {entry.actor}</small>{entry.event_pk ? <><p>Event #{entry.event_pk} · {entry.source} · {entry.kind} · {entry.observed_at && time(entry.observed_at)}</p><details open={expanded || undefined}><summary>Telemetry evidence</summary><pre>{JSON.stringify(entry.payload, null, 2)}</pre></details></> : <pre>{JSON.stringify(entry.details, null, 2)}</pre>}</>;
+}
+
+/** Exact, incident-scoped lookup; independent of the timeline's current cursor. */
+function CitedEvidence({ client, incidentId, eventId, retry, close }: { client: OpsClient; incidentId: number; eventId: number; retry: () => void; close: () => void }) {
+  const result = useData<Page<Timeline>>(client, '/incidents/' + incidentId + '/timeline?limit=1&event_id=' + eventId, 0);
+  const target = result.data?.items.find(entry => entry.event_pk === eventId && entry.source !== null && entry.kind !== null);
+  const ref = useRef<HTMLElement>(null);
+  // A new click remounts this region, including repeated clicks of the same ID.
+  // Reposition after loading so the expanded record, not a placeholder, is visible.
+  useLayoutEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+  }, [result.data, result.error]);
+  return <section ref={ref} tabIndex={-1} className="cited-evidence" aria-label={'Cited evidence event #' + eventId}>
+    <div className="cited-evidence-heading"><h4>Cited evidence · Event #{eventId}</h4><button type="button" className="secondary" onClick={close}>Dismiss evidence</button></div>
+    {result.error ? <><p role="alert">Unable to load cited evidence. Retry or inspect the incident timeline.</p><button type="button" className="secondary" onClick={retry}>Retry evidence</button></> :
+      !result.data ? <p role="status">Loading cited evidence…</p> :
+      !target ? <p role="alert">Event #{eventId} is unavailable in this incident timeline.</p> :
+      <div className="cited-evidence-record"><TimelineRecord entry={target} expanded /></div>}
+  </section>;
+}
+
 export function Detail({ client, id, request, revision, refresh, close }: { client: OpsClient; id: number; request: number; revision: number; refresh: () => void; close: () => void }) {
   const panelRef=useRef<HTMLElement>(null);
   // Each explicit open, including reopening the same ID, moves focus to the
@@ -53,6 +77,17 @@ export function Detail({ client, id, request, revision, refresh, close }: { clie
   }, [id, request]);
   const detail = useData<Incident>(client, '/incidents/' + id, revision);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [citation, setCitation] = useState<{ client: OpsClient; eventId: number; request: number; trigger: HTMLButtonElement } | null>(null);
+  const currentCitation = citation?.client === client ? citation : null;
+  function openCitation(eventId: number, trigger: HTMLButtonElement) {
+    setCitation(previous => ({ client, eventId, trigger, request: (previous?.request ?? 0) + 1 }));
+  }
+  function dismissCitation() {
+    setCitation(null);
+    // Return keyboard users to the invoking citation, when it still exists.
+    if (currentCitation?.trigger.isConnected) currentCitation.trigger.focus();
+    else panelRef.current?.focus();
+  }
   const timeline = useData<Page<Timeline>>(client, '/incidents/' + id + '/timeline?limit=25' + (cursor ? '&before=' + cursor : ''), revision);
   const [assignee, setAssignee] = useState('');
   const [resolution, setResolution] = useState('');
@@ -81,9 +116,10 @@ export function Detail({ client, id, request, revision, refresh, close }: { clie
         {item.status === 'in_progress' && <form onSubmit={e => { e.preventDefault(); void change('resolve', { resolution }); }}><label>Resolution notes<textarea required maxLength={1000} value={resolution} onChange={e => setResolution(e.target.value)} /></label><button disabled={busy}>Resolve incident</button></form>}
         {item.status === 'resolved' && <button disabled={busy} onClick={() => void change('reopen')}>Reopen incident</button>}
       </div>{error && <p role="alert" className="notice">{error}</p>}
-      <AnalysisPanel client={client} incidentId={id} />
+      <AnalysisPanel client={client} incidentId={id} onCitation={openCitation} />
       <h3>Evidence and activity timeline</h3>
-      {timeline.error ? <p role="alert">{timeline.error}</p> : !timeline.data ? <p role="status">Loading timeline…</p> : <ol className="timeline">{timeline.data.items.map(entry => <li key={entry.id}><strong>{status(entry.action)}</strong><small>{time(entry.recorded_at)} · {entry.actor}</small>{entry.event_pk ? <><p>Event #{entry.event_pk} · {entry.source} · {entry.kind} · {entry.observed_at && time(entry.observed_at)}</p><details><summary>Telemetry evidence</summary><pre>{JSON.stringify(entry.payload, null, 2)}</pre></details></> : <pre>{JSON.stringify(entry.details, null, 2)}</pre>}</li>)}</ol>}
+      {currentCitation && <CitedEvidence key={currentCitation.request} client={client} incidentId={id} eventId={currentCitation.eventId} retry={() => openCitation(currentCitation.eventId, currentCitation.trigger)} close={dismissCitation} />}
+      {timeline.error ? <p role="alert">{timeline.error}</p> : !timeline.data ? <p role="status">Loading timeline…</p> : <ol className="timeline">{timeline.data.items.map(entry => <li key={entry.id}><TimelineRecord entry={entry} /></li>)}</ol>}
       <Pager cursor={cursor} next={timeline.data?.next_cursor} onChange={setCursor} />
     </div>}
   </section>;

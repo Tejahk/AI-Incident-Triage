@@ -75,7 +75,7 @@ investigation and authorized replay. Do not discard accepted events. Retry
 | GET /api/ops/telemetry | kind, source, q (literal substring), trace_id |
 | GET /api/ops/incidents | severity, status |
 | GET /api/ops/incidents/{id} | Incident detail and evidence counts |
-| GET /api/ops/incidents/{id}/timeline | Evidence and recorded workflow audit |
+| GET /api/ops/incidents/{id}/timeline | Evidence and recorded workflow audit; optional exact event_id filter |
 | POST /api/ops/incidents/{id}/workflow | action and fields below |
 | GET /api/ops/incidents/{id}/analyses | Analysis history and configured provider |
 | POST /api/ops/incidents/{id}/analyses | Queue analysis; no body, returns 202 |
@@ -84,6 +84,13 @@ investigation and authorized replay. Do not discard accepted events. Retry
 Paginated endpoints accept `limit` (1-100, default 25; analyses default 10)
 and `before`; follow `next_cursor` until null. Incidents and telemetry are
 newest-first. Timeline order is recording order, not causal ordering.
+To inspect a citation, request `/api/ops/incidents/{id}/timeline?limit=1&event_id=EVENT_PK`.
+The positive bigint `event_id` matches the telemetry ID (`event_pk`), not the
+timeline row ID. It combines with ordinary pagination and returns an empty
+page when the event is not linked to that incident. The same operator
+authentication, origin and incident checks apply; a wrong-origin incident
+returns 404. This lookup does not contact the AI provider or expand its
+redacted evidence snapshot.
 
 Workflow JSON actions:
 - `{"action":"assign","assignee":"Demo analyst"}`

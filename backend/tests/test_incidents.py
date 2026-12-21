@@ -42,6 +42,16 @@ class IncidentAuthTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 Workflow.model_validate(body)
 
+    def test_citation_lookup_auth_and_input_validation(self):
+        app = create_app()
+        app.dependency_overrides[get_settings] = cfg
+        with TestClient(app) as client:
+            path = "/api/ops/incidents/1/timeline?limit=1&event_id="
+            for token in ("", REAL, SIM, "wrong"):
+                self.assertEqual(client.get(path+"8", headers={"Authorization": f"Bearer {token}"}).status_code, 401)
+            for invalid in ("0", "-1", "9223372036854775808", "not-an-id"):
+                self.assertEqual(client.get(path+invalid, headers={"Authorization": f"Bearer {OPS_REAL}"}).status_code, 422)
+
     def test_rule_boundaries(self):
         self.assertIsNone(signal({"kind":"metric","name":"disk.used","unit":"percent","value":89.9}))
         self.assertEqual(signal({"kind":"metric","name":"disk.used","unit":"percent","value":90})[2], 3)
@@ -119,6 +129,27 @@ class IncidentIntegrationTests(unittest.TestCase):
             self.assertEqual(len(entries),7)
             self.assertEqual(sum(entry["event_pk"] is not None for entry in entries),2)
             self.assertEqual(get(f"/incidents/{ident}").json()["status"],"open")
+            # An older evidence event must be retrievable even when the newest
+            # timeline page contains only workflow actions. Filter by event_pk,
+            # not the independent timeline row ID.
+            oldest = next(entry for entry in reversed(entries) if entry["event_pk"] is not None)
+            event_id = oldest["event_pk"]
+            timeline = f"/incidents/{ident}/timeline?limit=1"
+            self.assertIsNone(get(timeline).json()["items"][0]["event_pk"])
+            exact = get(timeline+f"&event_id={event_id}")
+            self.assertEqual(exact.status_code,200)
+            self.assertEqual(exact.json(),{"items":[oldest],"next_cursor":None})
+            self.assertEqual(exact.headers["cache-control"],"no-store")
+            self.assertEqual(get(timeline+f"&event_id={event_id}",OPS_SIM).status_code,404)
+            sim_entries = get(f"/incidents/{simulated['id']}/timeline",OPS_SIM).json()["items"]
+            self.assertEqual(get(timeline+f"&event_id={sim_entries[0]['event_pk']}").json()["items"],[])
+            self.assertEqual(get(timeline+"&event_id=9223372036854775807").json()["items"],[])
+            with connect(settings) as conn:
+                unrelated = conn.execute("""
+                    INSERT INTO incidents(origin,correlation_key,rule,title,severity,first_seen,last_seen)
+                    VALUES ('real',%s,'test','Unrelated incident',2,now(),now()) RETURNING id
+                """,("test:"+source+":unrelated",)).fetchone()[0]
+            self.assertEqual(get(f"/incidents/{unrelated}/timeline?event_id={event_id}").json()["items"],[])
             ingest(event(source=source,severity="error"))
             with connect(settings) as conn:
                 pk=conn.execute("SELECT max(id) FROM telemetry_events WHERE source=%s",(source,)).fetchone()[0]

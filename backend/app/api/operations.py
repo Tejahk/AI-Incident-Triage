@@ -82,8 +82,8 @@ def detail(incident_id: IncidentId,context: Context):
 
 
 @router.get("/incidents/{incident_id}/timeline")
-def timeline(incident_id: IncidentId,context: Context,limit: Limit=25,before: Cursor=None):
-    return call(ops.timeline_page,*context,incident_id,limit,before)
+def timeline(incident_id: IncidentId,context: Context,limit: Limit=25,before: Cursor=None,event_id: Cursor=None):
+    return call(ops.timeline_page,*context,incident_id,limit,before,event_id)
 
 
 @router.post("/incidents/{incident_id}/workflow")

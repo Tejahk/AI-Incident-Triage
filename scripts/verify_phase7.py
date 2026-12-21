@@ -51,6 +51,49 @@ def assert_open_incident(p, incident_id):
     }""", arg=incident_id)
     check(p)
 
+def verify_citations(p):
+    # Exercise native keyboard activation as well as pointer interaction.
+    hypothesis = p.locator('.hypotheses').first.get_by_role('button', name=re.compile(r'^Event #')).first
+    recommendation = p.locator('.hypotheses').last.get_by_role('button', name=re.compile(r'^Event #')).first
+    hypothesis.wait_for()
+
+    def inspect(button, activation):
+        ident = int(re.search(r'Event #(\d+)', button.inner_text()).group(1))
+        original = p.locator('.timeline > li').filter(has_text=re.compile(rf'Event #{ident} ·'))
+        original.wait_for()
+        payload = original.locator('pre').text_content()
+        if activation == 'click':
+            button.click()
+        else:
+            button.press(activation)
+        region = p.get_by_role('region', name=f'Cited evidence event #{ident}', exact=True)
+        region.get_by_text('Telemetry evidence', exact=True).wait_for()
+        p.wait_for_function("""(id) => {
+            const region = document.querySelector('[aria-label="Cited evidence event #' + id + '"]');
+            const header = region?.querySelector('h4');
+            const box = header?.getBoundingClientRect();
+            const disclosure = region?.querySelector('details');
+            const summary = disclosure?.querySelector('summary')?.getBoundingClientRect();
+            return document.activeElement === region && disclosure?.open &&
+                box?.top >= 0 && box.bottom <= innerHeight &&
+                summary?.top >= 0 && summary.bottom <= innerHeight &&
+                getComputedStyle(region).borderTopWidth === '2px';
+        }""", arg=ident)
+        assert region.locator('pre').inner_text() == payload, 'citation payload differs from original timeline'
+        check(p)
+        return region
+
+    focused = inspect(hypothesis, 'Enter')
+    focused.get_by_text('Telemetry evidence', exact=True).click()
+    assert not focused.locator('details').evaluate('(el)=>el.open')
+    inspect(hypothesis, 'Space')
+    focused = inspect(recommendation, 'click')
+    focused.get_by_role('button', name='Dismiss evidence').click()
+    assert recommendation.evaluate('(el)=>document.activeElement===el'), 'dismiss did not return focus'
+    assert not p.locator('.cited-evidence').count()
+    print('PASS citation navigation', p.viewport_size, flush=True)
+
+
 def flows(p,demo,viewport):
     p.get_by_text('SIMULATED DATA',exact=True).wait_for()
     p.get_by_role('button',name='Start scenario').wait_for()
@@ -117,6 +160,7 @@ def flows(p,demo,viewport):
         p.get_by_role('button',name='Open analysis').click()
         p.get_by_role('button',name='Request analysis').click()
         p.get_by_text('MOCK RESPONSE · NO MODEL INFERENCE',exact=True).wait_for(timeout=15000)
+        verify_citations(p)
         p.get_by_label('Review notes').fill('Reviewed synthetic evidence for this browser check.')
         p.get_by_role('button',name='Accept analysis review').click()
         p.get_by_text('Reviewed synthetic evidence for this browser check.',exact=False).wait_for()
@@ -128,6 +172,14 @@ def flows(p,demo,viewport):
         navigate(p,'Audit History')
         p.get_by_text('analysis accepted',exact=True).first.wait_for()
         check(p)
+    else:
+        p.get_by_role('button',name='Open analysis').click()
+        p.get_by_role('button',name='Request analysis').click()
+        p.get_by_text('MOCK RESPONSE · NO MODEL INFERENCE',exact=True).wait_for(timeout=15000)
+        verify_citations(p)
+        p.set_viewport_size({'width':440,'height':956})
+        verify_citations(p)
+        p.set_viewport_size({'width':400,'height':689})
     navigate(p,'AI Evaluation & Benchmarks')
     p.get_by_text('10/10',exact=True).wait_for()
     capture(p,('demo' if demo else 'live')+'-evaluation-'+viewport)

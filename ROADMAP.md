@@ -9,7 +9,7 @@
 | 4 | Evidence-grounded AI assistance, safe failure behavior and human review | Accepted for verified scope; genuine simulated Gemini, CI and bounded hosted benchmarks passed; see PROJECT_STATUS.md for limitations |
 | 5 | Evaluation corpus, reproducible quality measurements, performance and security hardening | Accepted for verified scope; Foundation checks passed; operator-reported constrained Gemini evaluation and non-independent AI-assisted grading recorded; see PROJECT_STATUS.md for limitations |
 | 6 | Deployment, end-to-end verification and portfolio documentation | Accepted for verified scope; hosted Docker smoke and static Pages publication passed; optional private TLS pending |
-| 7 | Interactive simulator, service topology, evaluation dashboard, unified enterprise UI, deterministic public demo | Explicitly approved; implemented and locally verified (103/103 tests, both layouts, SQL gate); hosted publication and Phase 7 CI pending |
+| 7 | Interactive simulator, service topology, evaluation dashboard, unified enterprise UI, deterministic public demo | Implemented; 55a8b00 Foundation and Pages passed; public manual verification recorded. Citation stabilization checkpoint awaiting its own hosted CI, redeployment and manual acceptance |
 
 Phase 5 is accepted for the documented scope; Phase 6 was explicitly approved and is implemented for the locally verified scope. No public live operator deployment or production acceptance is claimed. Real and simulated telemetry must remain distinguishable; claims about AI effectiveness must be backed by reproducible evaluations.
 
@@ -17,3 +17,20 @@ Phase 5 is accepted for the documented scope; Phase 6 was explicitly approved an
 Phase 7 extends the existing architecture without a live public operator API.
 The configured-reference topology is not automatic dependency discovery;
 benchmark and evaluation results retain their original scope and limitations.
+
+
+### Phase 7 public verification and stabilization
+
+Operator-reported public acceptance on `55a8b00`: all three outage scenarios,
+replay/scoped reset, incident navigation/assignment/investigation/resolution,
+mock analysis/human review, telemetry filtering/payload inspection, topology
+and linked incident navigation, AI Evaluation & Benchmarks, Audit History,
+desktop and iPhone 16 Pro Max emulation (440x956). Foundation and Pages
+publication were independently confirmed for that checkpoint.
+
+Remaining gate: verify the citation stabilization commit's Foundation checks,
+republish the static demo, manually verify ranked hypothesis and recovery
+recommendation citations (including repeats, keyboard, exact payload and
+mobile focus), then record acceptance and tag that exact verified commit.
+No genuine public Gemini inference or deployment infrastructure changes are
+approved as part of this stabilization.
