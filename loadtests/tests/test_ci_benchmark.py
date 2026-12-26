@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
 
-import ci_benchmark
+from loadtests import ci_benchmark
 
 
 class ProgressionTests(unittest.TestCase):

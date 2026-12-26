@@ -2,11 +2,11 @@
 import '@testing-library/jest-dom/vitest';
 import {act,cleanup,fireEvent,render,screen,within,waitFor} from '@testing-library/react';
 import {afterEach,expect,it,vi} from 'vitest';
-import {createDemoClient} from '../demo/demoClient';
-import ProductWorkspace from './workspace/ProductWorkspace';
-import scenarios from './data/scenarios.json';
-import InvestigationPanel, {type Analysis} from './workspace/InvestigationPanel';
-import {PUBLIC_DEMO_READY_MS, PUBLIC_DEMO_TIMEOUT_MS} from './workspace/types';
+import {createDemoClient} from '../../demo/demoClient';
+import ProductWorkspace from '../workspace/ProductWorkspace';
+import scenarios from '../data/scenarios.json';
+import InvestigationPanel, {type Analysis} from '../workspace/InvestigationPanel';
+import {PUBLIC_DEMO_READY_MS, PUBLIC_DEMO_TIMEOUT_MS} from '../workspace/types';
 
 const origin='https://example-inference.onrender.com', hash='fixture-hash';
 const config={origin,fixtureHash:hash};

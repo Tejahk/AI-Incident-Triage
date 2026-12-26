@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Database, RefreshCw, Server } from 'lucide-react';
-import { fetchHealth, initialHealth } from './health';
-import type { Health } from './health';
+import { fetchHealth, initialHealth } from './api/health';
+import type { Health } from './api/health';
 import ProductWorkspace from './workspace/ProductWorkspace';
-import { boundedClient, request } from './operationsApi';
+import { boundedClient, request } from './api/operationsApi';
 import type { Origin, OpsClient } from './workspace/types';
 import type { FormEvent } from 'react';
 

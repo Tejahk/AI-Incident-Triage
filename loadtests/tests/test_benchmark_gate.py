@@ -3,7 +3,7 @@ import copy
 import unittest
 from uuid import UUID
 
-from benchmark_gate import SQL_ZERO, evaluate
+from loadtests.benchmark_gate import SQL_ZERO, evaluate
 
 
 class GateTests(unittest.TestCase):

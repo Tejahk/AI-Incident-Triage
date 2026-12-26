@@ -2,12 +2,12 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import ProductWorkspace from './workspace/ProductWorkspace';
-import { createDemoClient } from '../demo/demoClient';
-import { signalState } from './workspace/Topology';
-import type { OpsClient, Run } from './workspace/types';
-import { Dashboard } from './workspace/Records';
-import type { Page, Event, Incident } from './workspace/Records';
+import ProductWorkspace from '../workspace/ProductWorkspace';
+import { createDemoClient } from '../../demo/demoClient';
+import { signalState } from '../workspace/Topology';
+import type { OpsClient, Run } from '../workspace/types';
+import { Dashboard } from '../workspace/Records';
+import type { Page, Event, Incident } from '../workspace/Records';
 
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('starts, idempotently retries, replays and resets only a selected demo run',async()=>{
@@ -69,7 +69,7 @@ it('real origin never requests simulation or exposes simulator controls',async()
 });
 
 it('bounds actual authenticated browser operations and skips canceled queued reads',async()=>{
-  const {boundedClient}=await import('./operationsApi');
+  const {boundedClient}=await import('../api/operationsApi');
   let active=0,peak=0;
   const completions:(()=>void)[]=[];
   const fetcher=vi.fn(async()=>{

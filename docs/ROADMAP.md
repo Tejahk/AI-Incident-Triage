@@ -41,6 +41,6 @@ approved as part of this stabilization.
 Branch `feature/live-gemini-demo` starts from the accepted Phase 7 tag.
 The opt-in isolated inference service and local quota/validation tests are
 separate from the stable demo. See [feasibility, security, deployment and
-rollback](docs/LIVE_GEMINI_DEMO.md). Account-specific Free-tier authorization,
+rollback](LIVE_GEMINI_DEMO.md). Account-specific Free-tier authorization,
 genuine inference and any hosted publication remain pending explicit
 approval/verification. No main merge, stable tag movement or billing.
