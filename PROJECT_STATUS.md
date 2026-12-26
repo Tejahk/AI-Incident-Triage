@@ -1202,3 +1202,7 @@ Local regression passed 151 tests including disposable PostgreSQL. Foundation pu
 
 ### Integration review checkpoint
 PR #1 merged into feature/live-gemini-demo as 4b8f745 with the approved 52b7f64 tree. PR #2 targets main (86f77ca, also phase7-stable). Foundation push 51980933770 and PR 51980972507 passed both jobs. Local live and offline builds passed artifact policy checks. Core migrations and Compose unchanged. Live inference, deployment and production data were untouched. Hosted service availability remains untested. Main Pages publication is offline only. Await approval for PR #2. This reconciliation retains 4c1d295 locally outside the integration diff.
+
+### Main integration verification
+PR #2 merged as 107e37b with parents 86f77ca and 4b8f745. Tree identical to approved head, including scenario allowlist, quota gate, TLS settings and provider limits. Only main advanced. phase7-stable still resolves to 86f77ca. Foundation 51981452140 passed both jobs. Pages deployment 8735443055 stayed on the approved Gemini artifact from 6ea7020. No deployment or production inference requested.
+Local Chromium with loopback fixtures passed readiness, request counts, citations, review and quota fallback at 1440x900, 400x689 and 440x956. Proxy denied Pages and Render connections. No Neon diagnostic connection available. Next verify public access and inspect existing read-only database probe results from an authorized environment. README and checkpoint reconciled locally for separate review.
