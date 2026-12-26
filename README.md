@@ -10,17 +10,19 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
 ### Portfolio and quick navigation
 
 - **[Public portfolio demo](https://tejahk.github.io/AI-Incident-Triage/):**
-  the Phase 6 publication was confirmed on GitHub Pages. Phase 7 adds an
-  interactive, deterministic browser-only experience; its updated publication
-  is pending. No credentials, backend or model calls are needed. Follow the
-  [free static demo instructions](docs/DEPLOYMENT.md#static-demo-lightweight-public-option).
+  accepted interactive simulated experience, no credentials required. The
+  opt-in Pages release has operator-verified genuine Gemini inference for the
+  database-timeout scenario; local simulation and deterministic fallback remain
+  available. Cold-start readiness and failure diagnostics are prepared on the
+  feature branch, not yet deployed. See the [live demo verification, update and
+  rollback guide](docs/LIVE_GEMINI_DEMO.md).
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
-- **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
+- **Architecture:** [system and data-flow diagrams](docs/ARCHITECTURE.md).
 - **API:** [HTTP reference](docs/API.md).
 - **Verification:** [workflow evidence, screenshots and historical benchmarks](docs/VERIFICATION.md).
 - **Project status:** [milestones and limitations](PROJECT_STATUS.md),
-  [roadmap](ROADMAP.md).
+  [roadmap](docs/ROADMAP.md).
 
 ### Verified scope
 
@@ -29,8 +31,10 @@ historical evaluation and benchmark comparisons, incident workflows, human
 review and audit history. The private simulator routes seven correlated
 synthetic records per scenario through the durable ingestion and detector
 pipeline. Start, replay and non-destructive reset are restricted to simulated
-operators. The public demo uses the same UI with local deterministic fixtures,
-not a live database or genuine model inference.
+operators. Public telemetry and incident workflows use local deterministic
+fixtures, not private records. Optional scenario-only Gemini inference uses
+sanitized server-generated evidence with a persistent shared quota; the stable
+release remains offline.
 
 The Phase 6 isolated HTTP smoke accepted and persisted 3/3 simulated
 observations, deduplicated all three replays, correlated one incident,
@@ -44,8 +48,9 @@ persisted (99.7%), 499.40 requests/s, 8.67 ms p95, no accepted-event loss
 in that bounded simulated INFO-log workload. Phase 5 model results and
 non-independent AI-assisted grading are operator-reported on a small constrained
 synthetic corpus. Neither establishes production capacity or universal
-accuracy/safety. Phase 6 hosted Docker smoke and static Pages deployment passed; optional
-private TLS startup and updated Phase 7 hosted verification remain pending. See the [full evidence](docs/VERIFICATION.md).
+accuracy/safety. Phase 6 hosted Docker smoke and Phase 7 stable CI,
+Pages publication and manual citation acceptance passed (operator reports).
+See the [full evidence](docs/VERIFICATION.md) and [current project status](PROJECT_STATUS.md).
 
 ### Explore the product
 
@@ -65,6 +70,24 @@ private TLS startup and updated Phase 7 hosted verification remain pending. See 
 The topology is a configured reference graph, not automatic dependency
 discovery. State labels reflect the bounded evidence sample, not live
 liveness or proven causal ordering. Unknown is shown without evidence.
+
+## Repository layout
+
+```text
+backend/app/     API, workers, migrations, evaluation and isolated public_demo/
+backend/tests/   Backend and PostgreSQL regression tests
+frontend/src/    api/, components/, workspace/, data/ and tests/
+frontend/demo/   Static portfolio entry and optional inference client
+collector/       Telemetry client and tests
+deploy/          Private Compose overlay, Caddy example and smoke SQL
+scripts/         Deployment and artifact checks, with tests/ for helpers
+loadtests/       Benchmark runners, sql/, tests/ and historical results/
+evaluation/      Evaluation guide and retained results/
+docs/            Architecture, operations, roadmap and screenshots
+compose.yaml     Local service definitions
+```
+
+See the [module map](docs/ARCHITECTURE.md#repository-boundaries) and [Gemini deployment guide](docs/LIVE_GEMINI_DEMO.md). The default portfolio build stays offline.
 
 ## Run the foundation
 
@@ -136,12 +159,23 @@ npm test
 npm run build
 ```
 
+Run helper and benchmark regressions from the repository root with backend dependencies available.
+
+```bash
+python -m unittest discover -s scripts/tests -v
+python -m unittest discover -s loadtests/tests -v
+node --experimental-vm-modules --test loadtests/tests/test_ci_ingestion.mjs
+python scripts/export_portfolio_results.py --check
+```
+
+The [SQL reconciliation test](loadtests/README.md) requires a separate disposable PostgreSQL database and explicit opt-in.
+
 GitHub Actions configuration is included for automated backend tests with PostgreSQL and frontend tests/build. See PROJECT_STATUS.md for locally verified results and limitations.
 
 ## Project documentation
 
-- [Architecture](ARCHITECTURE.md)
-- [Roadmap](ROADMAP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Current status and handoff](PROJECT_STATUS.md)
 - [Agent rules](AGENTS.md)
 

@@ -302,3 +302,5 @@ button.citation-link:hover {background:#203c48;color:#d5fbfc;}
 .cited-evidence-heading h4 {margin:0;color:#a7f0f2;font-size:14px;}
 .cited-evidence-record {margin-top:14px;min-width:0;}
 .cited-evidence-record small {display:block;color:var(--muted);font-size:12px;}
+
+.inference-wait { border-left: 3px solid #60a5fa; background: #152236; color: #d7e5f7; padding: 10px 12px; }

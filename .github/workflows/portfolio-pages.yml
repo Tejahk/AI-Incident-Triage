@@ -1,6 +1,18 @@
 name: Publish static portfolio demo
 on:
   workflow_dispatch:
+    inputs:
+      release_mode:
+        description: 'Offline stable demo (default) or opt-in live Gemini demo'
+        type: choice
+        options:
+          - offline
+          - live-gemini
+        default: offline
+      confirm_live_publication:
+        description: 'Explicitly approve public scenario-only Gemini inference'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -8,7 +20,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.ref == 'refs/heads/main' && inputs.release_mode == 'offline') ||
+      (github.ref == 'refs/heads/feature/live-gemini-demo' && inputs.release_mode == 'live-gemini' && inputs.confirm_live_publication)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,18 +31,31 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend test
-      - run: npm --prefix frontend run build:demo
+      - name: Build offline artifact
+        if: inputs.release_mode == 'offline'
+        run: npm --prefix frontend run build:demo
+      - name: Build approved Gemini artifact
+        if: inputs.release_mode == 'live-gemini' && inputs.confirm_live_publication
+        env:
+          DEMO_INFERENCE_ORIGIN: https://ai-incident-triage-gemini.onrender.com
+        run: npm --prefix frontend run build:demo:live
+      - name: Verify artifact security policy
+        env:
+          RELEASE_MODE: ${{ inputs.release_mode }}
+        run: python scripts/verify_demo_artifact.py --mode "$RELEASE_MODE" frontend/dist-demo
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist-demo
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.ref == 'refs/heads/main' && inputs.release_mode == 'offline') ||
+      (github.ref == 'refs/heads/feature/live-gemini-demo' && inputs.release_mode == 'live-gemini' && inputs.confirm_live_publication)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -38,6 +65,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy static-only artifact
+      - name: Deploy manually approved artifact
         uses: actions/deploy-pages@v4
         id: deployment

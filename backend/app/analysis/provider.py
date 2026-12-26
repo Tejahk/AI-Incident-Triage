@@ -47,32 +47,36 @@ class Outcome:
 
 
 class ProviderError(Exception):
-    def __init__(self, code, retryable=False):
+    def __init__(self, code, retryable=False, *, http_status=None):
         self.code = code
         self.retryable = retryable
+        self.http_status = http_status
 
 
 async def post_json(cfg, endpoint, body, headers, *, quota_fail_closed=False):
+    status = None
     try:
         async with asyncio.timeout(cfg.ai_timeout_seconds):
             async with httpx2.AsyncClient(timeout=cfg.ai_timeout_seconds, follow_redirects=False, trust_env=False) as client:
                 async with client.stream("POST", endpoint, json=body, headers=headers) as response:
-                    if response.status_code != 200:
-                        if quota_fail_closed and response.status_code == 429:
-                            raise ProviderError("provider_quota_exhausted")
-                        raise ProviderError("provider_http_error", response.status_code in (408,429,500,502,503,504))
+                    status = response.status_code
+                    if status != 200:
+                        if quota_fail_closed and status == 429:
+                            raise ProviderError("provider_quota_exhausted", http_status=status)
+                        raise ProviderError("provider_http_error", status in (408,429,500,502,503,504),
+                                            http_status=status)
                     buf = bytearray()
                     async for chunk in response.aiter_bytes():
                         if len(buf)+len(chunk)>MAX_RESPONSE:
-                            raise ProviderError("response_too_large")
+                            raise ProviderError("response_too_large", http_status=status)
                         buf.extend(chunk)
         return json.loads(buf)
     except (TimeoutError, httpx2.TimeoutException):
-        raise ProviderError("provider_timeout", True) from None
+        raise ProviderError("provider_timeout", True, http_status=status) from None
     except httpx2.TransportError:
-        raise ProviderError("provider_transport", True) from None
+        raise ProviderError("provider_transport", True, http_status=status) from None
     except (ValueError, TypeError):
-        raise ProviderError("invalid_response") from None
+        raise ProviderError("invalid_response", http_status=status) from None
 
 
 def token_count(usage, name):
@@ -154,23 +158,23 @@ async def call_gemini(cfg, model, evidence):
     try:
         data = await post_json(cfg, endpoint, body, {"x-goog-api-key": key}, quota_fail_closed=True)
         if data.get("promptFeedback", {}).get("blockReason"):
-            raise ProviderError("incomplete_or_refused")
+            raise ProviderError("incomplete_or_refused", http_status=200)
         candidates = data.get("candidates", [])
         if len(candidates) != 1 or candidates[0].get("finishReason") != "STOP":
-            raise ProviderError("incomplete_or_refused")
+            raise ProviderError("incomplete_or_refused", http_status=200)
         parts = candidates[0]["content"]["parts"]
         # Reject tool calls, thought content, and non-text parts.
         if not parts or any(not isinstance(p.get("text"), str) or p.get("thought", False) is not False or set(p) - {"text", "thoughtSignature", "thought"}
                             for p in parts):
-            raise ProviderError("invalid_response")
+            raise ProviderError("invalid_response", http_status=200)
         raw = "".join(p["text"] for p in parts)
         actual = data["modelVersion"]
         if not isinstance(actual, str) or not re.fullmatch(r"gemini-[A-Za-z0-9._:-]{1,93}", actual) or key in actual:
-            raise ProviderError("invalid_model_metadata")
+            raise ProviderError("invalid_model_metadata", http_status=200)
         usage = data.get("usageMetadata") or {}
         return raw, actual, token_count(usage, "promptTokenCount"), token_count(usage, "candidatesTokenCount")
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
-        raise ProviderError("invalid_response") from None
+        raise ProviderError("invalid_response", http_status=200) from None
 
 
 def mock(evidence):
@@ -186,21 +190,26 @@ def mock(evidence):
     })
 
 
-async def analyze(cfg, provider, model, evidence, origin, *, max_attempts=2):
+async def analyze(cfg, provider, model, evidence, origin, *, max_attempts=2, on_failure=None):
     if max_attempts not in (1, 2):
         raise ValueError("Invalid provider attempt limit")
     started = time.monotonic()
     def done(outcome):
         outcome.latency_ms = round((time.monotonic()-started)*1000)
         return outcome
+    def failed(outcome, http_status=None):
+        # Optional isolated caller diagnostics; do not change persisted outcomes.
+        if on_failure is not None:
+            on_failure(outcome.error, http_status, outcome.attempts)
+        return done(outcome)
     if provider != cfg.ai_provider or not cfg.analysis_allowed(origin) or (provider == "gemini" and origin != "simulated"):
-        return done(Outcome("failed", error="provider_disabled_or_origin_denied"))
+        return failed(Outcome("failed", error="provider_disabled_or_origin_denied"))
     if not diagnostic_options(evidence):
         return done(Outcome("abstained", result=abstain(INSUFFICIENT)))
     if provider == "mock":
         return done(Outcome("completed", "mock", validate_grounded(mock(evidence), evidence), "deterministic-mock"))
     if provider not in ("openai", "gemini"):
-        return done(Outcome("failed", error="provider_disabled"))
+        return failed(Outcome("failed", error="provider_disabled"))
     adapter = call_gemini if provider == "gemini" else call_openai
     for attempt in range(1, max_attempts + 1):
         try:
@@ -209,7 +218,7 @@ async def analyze(cfg, provider, model, evidence, origin, *, max_attempts=2):
             if error.retryable and attempt < max_attempts:
                 await asyncio.sleep(.5)
                 continue
-            return done(Outcome("failed", attempts=attempt, error=error.code))
+            return failed(Outcome("failed", attempts=attempt, error=error.code), error.http_status)
         try:
             result = validate_grounded(raw, evidence)
             output = json.dumps(result,ensure_ascii=False)
@@ -217,6 +226,6 @@ async def analyze(cfg, provider, model, evidence, origin, *, max_attempts=2):
             if any(key and key in output for key in keys):
                 raise ValueError("Credential-shaped output")
         except (ValueError, TypeError):
-            return done(Outcome("failed", model=actual, input_tokens=inp, output_tokens=out, attempts=attempt, error="invalid_structured_output"))
+            return failed(Outcome("failed", model=actual, input_tokens=inp, output_tokens=out, attempts=attempt, error="invalid_structured_output"), 200)
         return done(Outcome("completed" if result["decision"]=="analyzed" else "abstained",
                             "model", result, actual, input_tokens=inp, output_tokens=out, attempts=attempt))

@@ -19,7 +19,7 @@ class ReconciliationTests(unittest.TestCase):
         migrate(cfg)
         self.addCleanup(close_pools)
         source = "load-ci-sql-" + uuid4().hex
-        sql = Path(__file__).with_name("ci-reconcile.sql").read_text().replace(":'source'", "%s")
+        sql = (Path(__file__).parents[1] / "sql" / "ci-reconcile.sql").read_text().replace(":'source'", "%s")
 
         def snapshot():
             with connect(cfg) as conn:

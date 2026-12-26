@@ -41,7 +41,7 @@ responses and request p95 below 500 ms (tunable with P95_MS). 429/503 count as o
 not successful admissions. Profiles do not retry, so counts represent original requests.
 
 After each run, monitor `/api/telemetry/monitor` with the simulated token until pending jobs drain.
-Reconcile by run source using `loadtests/reconcile.sql` on the dedicated database.
+Reconcile by run source using `loadtests/sql/reconcile.sql` on the dedicated database.
 Compare unique reservations, materialized events, pending/dead and inconsistent counts
 with the k6 summary. Network timeouts can have ambiguous outcomes: a committed reservation
 may exist even when a response was not received. Do not count HTTP acknowledgments alone as
@@ -170,8 +170,8 @@ limits or dispatch repeatedly to evade quotas.
 Offline gate/sequence tests (no network or Docker):
 
 ```sh
-python -m unittest discover -s loadtests -p 'test_*.py' -v
-node --experimental-vm-modules --test loadtests/test_ci_ingestion.mjs
+python -m unittest discover -s loadtests/tests -p 'test_*.py' -v
+node --experimental-vm-modules --test loadtests/tests/test_ci_ingestion.mjs
 ```
 
 The SQL fixture test is opt-in and intentionally creates a dead job in a newly
@@ -179,5 +179,5 @@ created, disposable PostgreSQL database. With the backend environment and
 dedicated DB settings configured, run from repo root:
 
 ```sh
-PYTHONPATH=backend RUN_CI_DB_TEST=1 backend/.venv/bin/python -m unittest discover -s loadtests -p 'test_*.py' -v
+PYTHONPATH=backend RUN_CI_DB_TEST=1 backend/.venv/bin/python -m unittest discover -s loadtests/tests -p 'test_*.py' -v
 ```

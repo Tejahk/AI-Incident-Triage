@@ -2,11 +2,11 @@
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { createDemoClient } from '../demo/demoClient';
-import { boundedClient } from './operationsApi';
-import { Detail, type Page, type Timeline } from './workspace/Records';
-import type { Analysis, History } from './workspace/InvestigationPanel';
-import type { OpsClient } from './workspace/types';
+import { createDemoClient } from '../../demo/demoClient';
+import { boundedClient } from '../api/operationsApi';
+import { Detail, type Page, type Timeline } from '../workspace/Records';
+import type { Analysis, History } from '../workspace/InvestigationPanel';
+import type { OpsClient } from '../workspace/types';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const incidentId = 9;

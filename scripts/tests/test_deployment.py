@@ -4,8 +4,8 @@ import stat
 import tempfile
 import unittest
 
-from create_private_env import create
-from smoke_workflow import credentials
+from scripts.create_private_env import create
+from scripts.smoke_workflow import credentials
 
 
 class PrivateEnvironmentTests(unittest.TestCase):

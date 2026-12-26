@@ -975,3 +975,223 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   citation verification of the candidate; only after those pass record final
   acceptance and tag the exact verified commit. Docker Engine unavailable
   locally; no new Docker verification claimed.
+
+### Phase 7 acceptance and isolated Gemini experiment (2026-12-21)
+
+- Confirmed GitHub main and `phase7-stable` resolve to
+  `86f77caa8ddcf6a3d77e8f97f14f0cc57eee6920`. Hosted
+  [Foundation 50736769263](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50736769263),
+  [Foundation 50737664223](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50737664223)
+  and [Pages 50737014920](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50737014920)
+  succeeded. Operator reports 111/111 regression and public manual citation
+  acceptance. Phase 7 accepted for that verified scope. No changes to
+  main or remote tag.
+- Created local `feature/live-gemini-demo` from that exact checkpoint.
+  Official Render, Neon and Gemini documentation reviewed: isolated Free
+  Python service with durable Free PostgreSQL quota ledger and free-tier
+  Gemini Flash-Lite is feasible conditional on account eligibility and no
+  payment method/billing. See [feasibility and security report](docs/LIVE_GEMINI_DEMO.md).
+  No hosted resources provisioned. No account-specific Free-tier access or
+  genuine inference verified for this experiment.
+- Separate scenario-only FastAPI entry, default-disabled, no production
+  endpoints. Strict 256-byte input, minimized fixture evidence, existing
+  Gemini adapter/grounded validation/abstention, 1 provider attempt,
+  fixed model, 1,800 output tokens and bounded deadlines. Dedicated
+  persistent PostgreSQL reservation function (5 admissions/rolling 24h,
+  1/minute) and session lock for shared concurrency. Fail closed on quota,
+  transport/database failure or invalid output. No quota refunds.
+- Optional demo build accepts only an explicit isolated endpoint origin,
+  CSP exact-origin, no credentials or arbitrary telemetry sent. Default
+  build remains offline. SHA-256 fixture identity and 1-based position
+  mapping preserve session-specific timeline citations and local human
+  review. Explicit model metadata/abstention and deterministic mock fallback.
+- Final local regression: 74/74 backend (actual PostgreSQL 17.12, including
+  persistent quota, concurrent HTTP/DB requests, role access, malformed
+  requests, leakage, failure and abstention), 25/25 frontend, 2/2 collector,
+  2/2 deployment helper, 14/14 Python benchmark harness, 5/5 Node scheduler
+  (122/122, no skips). Live, default static and opt-in experimental production
+  builds passed, archive check passed; server-secret canaries absent from
+  both static artifacts. Experimental CSP restricted to its exact test origin.
+- Existing Phase 6/7 combined authenticated and deterministic browser
+  regression and both SQL gates passed (3/3 Phase 6 and 35/35 simulated
+  Phase 7 events reconciled, no unfinished/dead jobs, no real events).
+  Experimental loopback Playwright checks passed 1440x900, 400x689 and
+  440x956, all three scenario identifiers, exact citation focus/payload,
+  mock transport metadata, local human review and labeled quota fallback.
+  These were provider-response fixtures against the isolated API, not actual
+  inference or hosted acceptance. No heavy benchmark, paid resource,
+  provider request or changes to existing deployment workflows.
+- Next: explicit approval and operator verification of separate unbilled
+  accounts/active model quota and least-privilege quota DB, authorized
+  genuine free-tier synthetic scenario request, reconciliation and hosted
+  acceptance before any publication. Follow documented shutdown/key
+  revocation/frontend rollback. No merge or stable tag movement.
+
+### Isolated Gemini deployment diagnostics (2026-12-21)
+
+- Resumed clean `feature/live-gemini-demo` at `4291ae6`; local main remains
+  `86f77ca`. The local clone has no stable tag ref; the previously verified
+  remote `phase7-stable` was not changed. Operator reports Render Free
+  Singapore deployment, dedicated Neon Free quota DB and Gemini Free-tier
+  project, runtime password rotation, successful direct TLS/channel-binding
+  login and EXECUTE grant. Repeated POST `/v1/analyze` returns 503
+  `unavailable`; operator reports 0 admissions. Public Pages unchanged.
+- Confirmed diagnostic defect: the broad exception handler suppressed stage
+  and category. The installed psycopg async connection context manager can
+  also log raw rollback errors; direct autocommit sessions now close
+  explicitly in `finally`. Request failures log fixed stage/category and
+  SQLSTATE only; HTTP error contract and mock fallback are unchanged.
+  No confirmed hosted failure cause yet. No changes to quota.sql, startup
+  timeout values, TLS options, role permissions, rate/concurrency limits,
+  provider contract, inference frontend, workflows or stable deployment.
+- Added opt-in `DEMO_DIAGNOSTIC_ONLY=1`: forces inference disabled, checks
+  all server fixture evidence and actual libpq runtime, uses identical
+  secure async connection, checks read-only session timeouts, function
+  grants, ledger/schema privileges and acquire/release of the session lock.
+  A named startup-option failure permits one read-only diagnostic comparison
+  (no startup options, transaction-local timeouts, same TLS); it cannot
+  become an admission fallback. No quota reservation, provider request,
+  ledger record read/write or reset; only transient session locks. Official
+  Neon docs identify pooled startup parameter restrictions, not proof of
+  direct-endpoint failure; no speculative runtime change was made.
+- Final regression 129/129, zero skips: backend 81 including 7 new diagnostic
+  tests and real disposable PostgreSQL 17.12 quota/privilege/concurrency
+  verification, frontend 25, collector 2, deployment helper 2, Python
+  benchmark harness 14 and Node scheduler 5. Local direct TLS/SCRAM test
+  (psycopg binary 3.3.10/libpq 18.7, test CA trusted via system-root mode,
+  verify-full, channel_binding=require, exact startup options) passed with
+  zero admissions; probe preserved existing reservations and released its
+  lock. Live, offline demo and opt-in experimental production builds and
+  portfolio asset check passed. Browser rerun blocked by unavailable Chromium
+  executable (system wrapper present, actual binary missing); previous
+  viewport evidence retained. No heavy load test or real Gemini request.
+- Pending: operator imports diagnostic checkpoint, verifies feature CI,
+  sets `DEMO_DIAGNOSTIC_ONLY=1` and `DEMO_FREE_TIER_CONFIRMED=0`, manually
+  deploys only isolated Render service, obtains sanitized `public_demo`
+  startup lines and reconciles owner count before/after. See exact procedure
+  in [docs/LIVE_GEMINI_DEMO.md](docs/LIVE_GEMINI_DEMO.md#diagnose-the-deployed-503-without-consuming-quota).
+  Hosted runtime, actual failure stage/root cause, exact hosted function
+  behavior, genuine inference and new hosted CI unverified. Do not enable
+  inference until reviewed. No remote push/deploy, main merge, tag movement,
+  billing or public frontend publication by this agent.
+
+### Opt-in recruiter Gemini demo release candidate (2026-12-21)
+
+- Resumed `feature/live-gemini-demo` at `0a53a6c`; stable local main remains
+  `86f77ca` (operator-confirmed `phase7-stable`), existing Pages unchanged.
+  Operator verified Render Free Singapore, Neon Free persistence, all hosted
+  diagnostics after setting `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`,
+  dedicated unbilled Gemini Free-tier project and two genuine Gemini 3.5
+  Flash-Lite HTTP 200 responses (9,399 ms and 2,321 ms; reported 493 input / 198
+  output tokens, one attempt each). Quota survived redeployment; immediate
+  subsequent request returned 429 `rate_limited`; owner reconciled exactly
+  two reservations. Historical measurements, not an SLA, independently
+  repeated inference or a universal accuracy claim. No extra live quota
+  consumed here. Actual hosted non-consuming OPTIONS: allowed Pages origin
+  200 and exact CORS header; untrusted origin 400 with no allow-origin;
+  neither allowed credentials.
+- Existing public scenario-only frontend integrated with the verified exact
+  Render origin through a separate `build:demo:live` command. Default build
+  ignores a stale inference-origin environment value and remains offline.
+  Demo Vite config does not forward environment variables. Explicit
+  Request Gemini analysis only, accessible waiting/status feedback and a
+  bounded 110-second browser deadline for cold starts (server/provider
+  deadlines unchanged). Fixed safe fallback reasons cover quota, cooldown,
+  busy, provider errors, timeout, network and invalid response. Genuine
+  inference, local abstention (model not invoked), and deterministic mock
+  visibly distinct. Actual metadata/citations and local review preserved.
+  No backend, quota SQL, authentication, origin isolation, provider
+  validation or protected-mode behavior changed; no retries or recovery
+  execution. Global 5/rolling 24h and 1/min unchanged.
+- Manual-only Pages workflow prepared on feature branch: live release must
+  choose `release_mode=live-gemini` and `confirm_live_publication=true` on
+  `feature/live-gemini-demo`; verified endpoint pinned, no build secrets,
+  frontend regression and strict artifact policy gate. Main's accepted
+  offline release is the immediate rollback. Updated README and
+  [publication/rollback guide](docs/LIVE_GEMINI_DEMO.md). No push, deploy,
+  merge, tag mutation, billing or quota ledger modification by this agent.
+- Final regression: 139/139, zero skips (backend 81 with disposable
+  PostgreSQL 17.12, frontend 34, collector 2, deployment/artifact helper 3,
+  Python benchmark harness 14, Node scheduler 5). Frontend suite passed
+  repeated CI-mode runs. Production private UI, default offline demo,
+  pinned live demo and loopback opt-in builds passed. Offline CSP connect-src
+  none even with stale Render origin; live CSP exact HTTPS origin, rejected
+  unapproved Render hostname; secret/DSN/Vite env canaries absent from
+  artifacts. Historical portfolio asset check passed.
+- Chromium 158 loopback fixture checks passed 1440x900, 400x689 and 440x956:
+  all three scenarios, no page-load requests, accessible loading feedback,
+  only scenario-ID POST and no auth/cookie/referrer, model-shaped validated
+  response, keyboard hypothesis and repeated recommendation citations with
+  exact focus/payload, human review and quota fallback; no CSP violations,
+  unexpected traffic, script errors or viewport overflow. Visual inspection
+  passed. Offline rollback artifact browser checks at 1440x900 and 400x689
+  passed mock analysis, citation, review and zero external requests. Browser
+  provider transport was stubbed; screenshot metadata is not genuine inference.
+- Remaining: explicitly approved feature push, hosted Foundation checks,
+  verify branch-specific manual Pages dispatch and environment branch
+  permission, approved publication, public browser acceptance and any
+  separately authorized live smoke. If GitHub restricts dispatch inputs or
+  environment to main, stop for approval; do not bypass or merge. Stable
+  demo and verified backend remain unchanged.
+
+### Public Gemini cold-start readiness and provider diagnostics (2026-12-21)
+
+- Resumed feature branch at `547c0a8`; main still `86f77ca` (accepted stable
+  tag per operator). Operator verified Pages publication and genuine browser
+  database-timeout analysis: `gemini-3.5-flash-lite`, 1,871 ms latency, 493
+  input / 198 output tokens, one provider attempt, seven evidence records.
+  Initial Render Free preflight returned 502 with `x-render-routing: no-deploy`;
+  after manual GET wake-up, OPTIONS returned 200 with correct CORS and the
+  browser inference succeeded. Memory-pressure inference later returned
+  `provider_unavailable` with deterministic fallback; operator observed
+  four total durable reservations and no matching request diagnostics.
+  Exact failure cause remains unconfirmed. No additional live requests,
+  hosted deployment or ledger changes made by this agent.
+- Added exact-origin, no-store `GET /v1/ready` with no quota, database or model
+  I/O; disabled/diagnostic-only configurations fail closed. Only after an
+  explicit Gemini click, simple cross-origin GET checks wake the service:
+  at most six attempts (20-second per-attempt cap, bounded backoff,
+  80-second readiness deadline), then exactly one inference POST if ready
+  within the existing 110-second overall deadline. No background pings or
+  automatic POST retries. Duplicate guard, user cancellation, unmount abort
+  and deterministic fallback distinguish no POST sent from uncertain quota
+  consumption. Existing evidence mapping, citation focus and review preserved.
+- Closed confirmed diagnostic gap: handled provider failures now generate a
+  fixed category, predefined scenario, safe upstream HTTP status (or none)
+  and attempt count, without raw exception, provider body, prompt or secret.
+  Public error contract, one provider attempt, persistent 5/rolling 24h
+  and 1/min quotas, authentication, TLS and least-privilege database access
+  unchanged. This does not establish or fix the historical provider failure.
+- Regression: 151/151, zero skips (backend 84 including disposable PostgreSQL
+  17.12 tests, frontend 43, collector 2, deployment/artifact helpers 3,
+  Python benchmark harness 14, Node scheduler 5). Frontend passed twice in
+  CI mode. Private UI, default offline, pinned live and loopback production
+  builds passed; strict offline/live CSP and secret-isolation canary checks
+  passed; portfolio assets match source. No heavy load tests.
+- Chromium 158 loopback fixture verification and visual inspection passed
+  1440x900, 400x689 and 440x956. Simulated edge 502 without CORS followed by
+  readiness success; no readiness preflight, no network on page load,
+  one scenario-only POST per click, all three scenarios, exact keyboard
+  citation focus, repeated citations, review, quota fallback, no credential
+  headers or CSP violations, no horizontal overflow or script error.
+  Offline rollback artifact passed 1440x900 and 400x689 mock analysis,
+  citation focus, review and zero external requests. Provider and edge
+  behavior were controlled fixtures, not a new hosted inference.
+- Next: import checkpoint, obtain explicit feature push/deploy approval,
+  verify hosted Foundation checks, manually deploy the existing Render Free
+  backend first, perform quota-free readiness GET and OPTIONS checks and
+  reconcile owner ledger without editing it, then manually dispatch Pages.
+  See [exact update and rollback steps](docs/LIVE_GEMINI_DEMO.md#explicit-hosted-update-backend-first-then-pages).
+  Hosted cold-start behavior, provider diagnostics and new live browser
+  inference remain unverified. Only separately authorized consuming smoke
+  may verify them; no automatic deployment, main merge, tag change, billing
+  or additional live inference.
+
+## Repository organization baseline
+- Started refactor/repository-organization at 6ea70201bd9ed3ca0c1492a1c4f36510ea369071. Main and phase7-stable remain at 86f77ca.
+- Baseline passed 151 tests including disposable PostgreSQL 17. Production, offline, pinned Gemini and loopback builds passed. No hosted provider requests. Next move the approved files and compare identities and artifacts.
+- Relocated frontend clients, components and integration tests, helper tests, benchmark SQL and tests, architecture and roadmap. Updated discovery paths in foundation.yml. All 151 identities match baseline and all four build outputs match byte for byte. Pinned live and offline policies passed. Loopback Gemini fixture passed at 1440x900, 400x689 and 440x956. Next finish private Compose and documentation checks.
+- Final layout is documented in README.md and [architecture](docs/ARCHITECTURE.md#repository-boundaries). Changed frontend/src/{api,components,tests}, scripts/tests/, loadtests/{tests,sql}, helper imports, foundation.yml discovery, .gitignore and guides. scripts/verify_phase7.py now passes function predicates for three waits because string evaluation failed under the existing CSP. No security policy change.
+- Before and after, 84 backend, 43 frontend, 2 collector, 3 helper, 14 Python benchmark and 5 Node scheduler tests passed without skips. Matched individual identities across moves. All four build directories were byte-identical. Artifact allowlists, synthetic secret canaries, portfolio export, local links, workflow paths and changed-file scan checked. Only scanner flag in the change set was an unchanged disposable CI fixture.
+- Default, private and benchmark Compose configs validated. Container dependency TLS required a temporary host CA mount during build. A local umask of 0077 required normal readable Git build contexts for non-root containers. Used a temporary loopback port override because 8080 was busy. No tracked Dockerfile or Compose edits. Disposable PostgreSQL 17, migration replay and seven checksums passed. API and workers processed synthetic events, mock analysis, review and resolution. Private and offline Chromium desktop/mobile flows including citations passed. Five simulator runs reconciled 35/35 events.
+- No production calls, hosted workflow run, deployment, paid model inference or heavy k6 load exercise. Next step is review and separate authorization to push the local organization branch targeting feature/live-gemini-demo. Main, feature tip and phase7-stable unchanged.

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { request } from './operationsApi';
-import { Dashboard } from './workspace/Records';
-import type { Origin, View, OpsClient } from './workspace/types';
+import { request } from '../api/operationsApi';
+import { Dashboard } from '../workspace/Records';
+import type { Origin, View, OpsClient } from '../workspace/types';
 
 export default function Operations({ view }: { view: View }) {
   const [credential, setCredential] = useState('');

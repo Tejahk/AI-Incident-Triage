@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import snapshot from '../demo/snapshot.json';
+import snapshot from '../../demo/snapshot.json';
 
 test('portfolio snapshot is a reconciled simulated-only mock workflow', () => {
   expect(snapshot.origin).toBe('simulated');

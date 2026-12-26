@@ -29,7 +29,7 @@ def start(p,scenario):
     p.get_by_role('button',name='Start scenario',exact=True).click()
     p.get_by_role('button',name='View incident',exact=True).wait_for()
     p.wait_for_function("(previous)=>{const select=document.querySelector('[aria-label=\"Recent runs\"]');return select&&select.value&&select.value!==previous;}",arg=previous)
-    p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+    p.wait_for_function("() => Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
 def selected_incident(p):
     text = p.locator('.run-state > span').inner_text()
     match = re.search(r'Incident #(\d+)', text)
@@ -101,7 +101,7 @@ def flows(p,demo,viewport):
         start(p,scenario)
         # ensure the control's latest request is rendered, not a previous enabled run
         p.wait_for_timeout(350)
-        p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+        p.wait_for_function("() => Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
         incident_id = selected_incident(p)
         p.get_by_role('button', name=re.compile(rf'^#{incident_id} ')).wait_for()
         p.get_by_role('button', name='View incident', exact=True).click()
@@ -137,7 +137,7 @@ def flows(p,demo,viewport):
         previous_incident = selected_incident(p)
         p.get_by_role('button',name='Replay',exact=True).click()
         p.wait_for_function("(previous)=>{const select=document.querySelector('[aria-label=\"Recent runs\"]');return select&&select.value&&select.value!==previous;}",arg=previous)
-        p.wait_for_function("Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
+        p.wait_for_function("() => Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='View incident'&&!b.disabled)")
         replay_incident = selected_incident(p)
         assert replay_incident != previous_incident
         replay_run = p.get_by_label('Recent runs').input_value()

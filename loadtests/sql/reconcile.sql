@@ -1,4 +1,4 @@
--- psql -v source='load-your-run-id' -f loadtests/reconcile.sql
+-- psql -v source='load-your-run-id' -f loadtests/sql/reconcile.sql
 -- Dedicated test database only; compare this with ingest_new_events and acknowledgments.
 SELECT count(*) AS durably_reserved,
        count(*) FILTER (WHERE e.id IS NOT NULL) AS materialized,
