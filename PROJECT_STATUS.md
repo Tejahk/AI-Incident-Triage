@@ -1186,3 +1186,7 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
   inference remain unverified. Only separately authorized consuming smoke
   may verify them; no automatic deployment, main merge, tag change, billing
   or additional live inference.
+
+## Repository organization baseline
+- Started refactor/repository-organization at 6ea70201bd9ed3ca0c1492a1c4f36510ea369071. Main and phase7-stable remain at 86f77ca.
+- Baseline passed 151 tests including disposable PostgreSQL 17. Production, offline, pinned Gemini and loopback builds passed. No hosted provider requests. Next move the approved files and compare identities and artifacts.
