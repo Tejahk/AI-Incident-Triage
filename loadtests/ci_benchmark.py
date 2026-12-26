@@ -7,7 +7,10 @@ import secrets
 import subprocess
 import time
 
-from benchmark_gate import PROFILES, evaluate
+if __package__:
+    from .benchmark_gate import PROFILES, evaluate
+else:
+    from benchmark_gate import PROFILES, evaluate
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "benchmark-reports"
@@ -35,7 +38,7 @@ def reconcile(compose, source, stage):
     # No jobs are deleted or requeued to make the measurement pass. Poll a
     # bounded time and always save the final snapshot, even after k6 failure.
     deadline = time.monotonic() + 90
-    statement = (ROOT / "loadtests" / "ci-reconcile.sql").read_text()
+    statement = (ROOT / "loadtests" / "sql" / "ci-reconcile.sql").read_text()
     while True:
         snapshot = json.loads(sql(compose, statement, source))
         if snapshot["global_pending_jobs"] == 0 or time.monotonic() >= deadline:

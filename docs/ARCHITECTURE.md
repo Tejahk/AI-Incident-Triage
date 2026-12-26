@@ -1,5 +1,12 @@
 # Architecture
 
+## Repository boundaries
+
+- **Private application.** [Compose](../compose.yaml) builds from backend/ and frontend/. The API, migrations, ingestion, detection and analysis workers share the backend image. Keep numbered SQL files in backend/app/migrations/ immutable. [Private deployment](DEPLOYMENT.md) adds service restrictions without changing the build contexts.
+- **Browser workspace.** frontend/src/api/ contains health and operations clients. components/ holds adapters and colocated tests. workspace/ owns shared views and types. tests/ covers citation navigation, offline snapshots, live demo behavior and workspace flows.
+- **Public demo.** frontend/demo/ builds independently. Only the explicit live build can use the pinned inference origin. The [Gemini service](LIVE_GEMINI_DEMO.md) runs from backend/app/public_demo/ and uses a separate quota ledger. Its quota.sql stays outside the private migration sequence.
+- **Verification.** scripts/tests/ covers deployment and artifact helpers. loadtests/tests/ covers scheduling, benchmark gates and reconciliation against loadtests/sql/. Keep [performance evidence](../loadtests/README.md) and [evaluation evidence](../evaluation/README.md) at their existing paths. The portfolio export check compares them with frontend/src/data/.
+
 ## Application topology
 
 ```mermaid
@@ -55,7 +62,7 @@ describes system transactions, not causal ordering of telemetry.
 - `backend/app/api/`: HTTP contracts and status codes.
 - `backend/app/core/`: settings and database connectivity.
 - `backend/tests/`: isolated foundation tests and opt-in PostgreSQL integration.
-- `frontend/src/health.ts`: API contract parsing; invalid responses fail closed.
+- `frontend/src/api/health.ts`: API contract parsing; invalid responses fail closed.
 - `frontend/src/App.tsx`: accessible system health interface with explicit status and retry.
 - `frontend/src/styles.css`: responsive enterprise design and consistent typography, spacing and color.
 - `compose.yaml`: local service wiring, database volume and health checks.
@@ -80,7 +87,7 @@ an unbuffered ASGI middleware. Nginx config adds restrictive CSP/security
 headers, read timeouts and query-free access logs. Optional private TLS is a
 template, not a verified public service. The public demo is a separate
 static build with no API client, generated from the disposable smoke's
-sanitized snapshot. See [deployment guide](docs/DEPLOYMENT.md) for limitations
+sanitized snapshot. See [deployment guide](DEPLOYMENT.md) for limitations
 including shared role tokens, no individual SSO, no automated retention,
 backups/restore drills or production capacity validation.
 

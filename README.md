@@ -18,11 +18,11 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
   rollback guide](docs/LIVE_GEMINI_DEMO.md).
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
-- **Architecture:** [system and data-flow diagrams](ARCHITECTURE.md).
+- **Architecture:** [system and data-flow diagrams](docs/ARCHITECTURE.md).
 - **API:** [HTTP reference](docs/API.md).
 - **Verification:** [workflow evidence, screenshots and historical benchmarks](docs/VERIFICATION.md).
 - **Project status:** [milestones and limitations](PROJECT_STATUS.md),
-  [roadmap](ROADMAP.md).
+  [roadmap](docs/ROADMAP.md).
 
 ### Verified scope
 
@@ -70,6 +70,24 @@ See the [full evidence](docs/VERIFICATION.md) and [current project status](PROJE
 The topology is a configured reference graph, not automatic dependency
 discovery. State labels reflect the bounded evidence sample, not live
 liveness or proven causal ordering. Unknown is shown without evidence.
+
+## Repository layout
+
+```text
+backend/app/     API, workers, migrations, evaluation and isolated public_demo/
+backend/tests/   Backend and PostgreSQL regression tests
+frontend/src/    api/, components/, workspace/, data/ and tests/
+frontend/demo/   Static portfolio entry and optional inference client
+collector/       Telemetry client and tests
+deploy/          Private Compose overlay, Caddy example and smoke SQL
+scripts/         Deployment and artifact checks, with tests/ for helpers
+loadtests/       Benchmark runners, sql/, tests/ and historical results/
+evaluation/      Evaluation guide and retained results/
+docs/            Architecture, operations, roadmap and screenshots
+compose.yaml     Local service definitions
+```
+
+See the [module map](docs/ARCHITECTURE.md#repository-boundaries) and [Gemini deployment guide](docs/LIVE_GEMINI_DEMO.md). The default portfolio build stays offline.
 
 ## Run the foundation
 
@@ -141,12 +159,23 @@ npm test
 npm run build
 ```
 
+Run helper and benchmark regressions from the repository root with backend dependencies available.
+
+```bash
+python -m unittest discover -s scripts/tests -v
+python -m unittest discover -s loadtests/tests -v
+node --experimental-vm-modules --test loadtests/tests/test_ci_ingestion.mjs
+python scripts/export_portfolio_results.py --check
+```
+
+The [SQL reconciliation test](loadtests/README.md) requires a separate disposable PostgreSQL database and explicit opt-in.
+
 GitHub Actions configuration is included for automated backend tests with PostgreSQL and frontend tests/build. See PROJECT_STATUS.md for locally verified results and limitations.
 
 ## Project documentation
 
-- [Architecture](ARCHITECTURE.md)
-- [Roadmap](ROADMAP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Current status and handoff](PROJECT_STATUS.md)
 - [Agent rules](AGENTS.md)
 
