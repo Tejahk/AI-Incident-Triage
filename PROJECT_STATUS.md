@@ -1199,3 +1199,6 @@ documented simulated scope. Hosted Phase 7 checks and publication pending.
 ### Organization publication checkpoint
 Published 5cb5c5c and 52b7f64 in PR #1 against feature/live-gemini-demo (6ea7020). Mergeable and awaiting approval. No deployment or live inference. Gemini controls and deployment configuration unchanged.
 Local regression passed 151 tests including disposable PostgreSQL. Foundation push 51980485022 and PR 51980490442 passed all job steps including production and offline builds. Hosted logs inaccessible for individual counts. CI omits RUN_CI_DB_TEST=1 so the optional SQL test requires local verification. Next step is maintainer review before merge.
+
+### Integration review checkpoint
+PR #1 merged into feature/live-gemini-demo as 4b8f745 with the approved 52b7f64 tree. PR #2 targets main (86f77ca, also phase7-stable). Foundation push 51980933770 and PR 51980972507 passed both jobs. Local live and offline builds passed artifact policy checks. Core migrations and Compose unchanged. Live inference, deployment and production data were untouched. Hosted service availability remains untested. Main Pages publication is offline only. Await approval for PR #2. This reconciliation retains 4c1d295 locally outside the integration diff.
