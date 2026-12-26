@@ -10,12 +10,15 @@ PostgreSQL 17, React/TypeScript, and Docker Compose.
 ### Portfolio and quick navigation
 
 - **[Public portfolio demo](https://tejahk.github.io/AI-Incident-Triage/):**
-  accepted interactive simulated experience, no credentials required. The
-  opt-in Pages release has operator-verified genuine Gemini inference for the
-  database-timeout scenario; local simulation and deterministic fallback remain
-  available. Cold-start readiness and failure diagnostics are prepared on the
-  feature branch, not yet deployed. See the [live demo verification, update and
-  rollback guide](docs/LIVE_GEMINI_DEMO.md).
+  explore synthetic incidents and citations without credentials. Requesting
+  Gemini analysis uses shared quota. Local simulation and deterministic
+  fallback remain available. The [published Gemini build](https://github.com/Tejahk/AI-Incident-Triage/actions/runs/50869049837)
+  includes cold-start readiness checks. A successful Pages deployment does
+  not establish current Render or database availability.
+  Merging to main runs CI only. Manually publishing Pages from main would
+  replace the live demo with an offline build. For live updates use the
+  confirmed live release on `feature/live-gemini-demo` as described in the
+  [deployment guide](docs/LIVE_GEMINI_DEMO.md).
 - **Private application:** [deployment guide](docs/DEPLOYMENT.md) for the
   loopback-only hardened profile, credentials, TLS readiness and bounded smoke.
 - **Architecture:** [system and data-flow diagrams](docs/ARCHITECTURE.md).
