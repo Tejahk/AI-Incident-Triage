@@ -459,6 +459,4 @@ Automated tests use deterministic mock mode and stubbed HTTP transport.
 
 The fixed 12-case synthetic corpus, bounded Gemini runner, structured reports
 and human semantic review rubric are documented in [evaluation/README.md](evaluation/README.md).
-The checked-in deterministic baseline is mock-only. Genuine corpus evaluation
-and human grading require an authorized free-tier key; no accuracy claim is
-made before completed evaluation. Phase 6 remains unstarted.
+The checked-in deterministic baseline is mock-only.
